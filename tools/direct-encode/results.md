@@ -75,3 +75,7 @@ The integrated viewer accepts length-prefixed frames through `--native-player re
 ### Adaptive display sharpening on Intel Arc
 
 A single-monitor 1080p60 encrypted loopback run at a 3 Mbps host target requested 18% of the positive edge-enhancement range. The Arc driver reported a default of 44 and maximum of 64. Reading the stream filter back on the active video processor returned enabled at level 48. Both processes exited successfully. Of 180 captured pictures, the receiver reassembled 154, the native player decoded 138 and submitted 122 to DXGI. This run verifies the rate hint and GPU filter state. Image-quality improvement and the effect on frame latency still require a controlled A/B comparison.
+
+### Nominal 60 Hz cadence on DISPLAY1
+
+Windows reported 14274000/237888 Hz (about 60.003 Hz). With a 60 fps target the strict refresh comparison enabled the software limiter and discarded 33 of 633 acquired changes. With a 100 ppm tolerance the same 600-frame Arc loopback fixture reported zero cadence drops, five DXGI-accumulated frames, 595 pictures reassembled, 581 decoded, and 563 Present calls. The previous run had 562 Present calls. These single runs demonstrate the capture decision only. At a 30 fps target on the same panel the limiter remained active and discarded 140 of 290 acquired changes.

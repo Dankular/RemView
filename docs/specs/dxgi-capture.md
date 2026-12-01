@@ -19,7 +19,7 @@ A frame carries capture generation, strictly increasing frame number within that
 
 ### Pacing and recovery
 
-In change-driven mode, submit the latest changed image at or below the negotiated cadence. In constant-FPS mode, re-present the last decoded frame at the client when the desktop is static. Send a fresh frame when there is a real change or when recovery requires an independent frame. Report repeats separately from unique frames for all performance claims.
+In change-driven mode, submit the latest changed image at the negotiated nominal cadence. The Windows capture path follows DXGI directly when the reported refresh is at or below the requested rate or exceeds it by at most 100 parts per million. Larger excesses and unknown refresh rates use the software cadence limiter. In constant-FPS mode, re-present the last decoded frame at the client when the desktop is static. Send a fresh frame when there is a real change or when recovery requires an independent frame. Report repeats separately from unique frames for all performance claims.
 
 On `DXGI_ERROR_ACCESS_LOST`, display removal, mode change, adapter change, or device loss, stop submissions, safely retire the outstanding lease, and replace capture state. Increment the generation and send a new format message before publishing video from it. Display disconnection or protected desktop access enters a waiting state until an authorized display is available. Use event-driven rediscovery with bounded retry backoff.
 

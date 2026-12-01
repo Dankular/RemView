@@ -249,8 +249,11 @@ int capture(const Monitor& monitor, const Options& configured) {
     const uint64_t ticksPerFrame = static_cast<uint64_t>(frequency.QuadPart) / configured.fps;
     const uint64_t tolerance = std::min(ticksPerFrame / 10, static_cast<uint64_t>(frequency.QuadPart) / 2000);
     const auto refresh = monitor.refreshRate;
+    // DisplayConfig can report 60.003 Hz for a nominal 60 Hz mode. Let
+    // Desktop Duplication pace modes within 100 ppm of the requested rate.
+    const uint64_t target = uint64_t(configured.fps) * refresh.Denominator;
     const bool limitCadence = !refresh.Numerator || !refresh.Denominator ||
-        uint64_t(configured.fps) * refresh.Denominator < refresh.Numerator;
+        uint64_t(refresh.Numerator) * 10000 > target * 10001;
     std::fprintf(stderr, "Display refresh %u/%u Hz, software cadence limit %s\n",
                  refresh.Numerator, refresh.Denominator, limitCadence ? "enabled" : "disabled");
     uint64_t nextPresent = 0;
