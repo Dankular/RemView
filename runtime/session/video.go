@@ -95,7 +95,8 @@ func (t *transport) nextVideo(now time.Time) *outbound {
 		if !t.maySend(videoPrefix + size) {
 			return nil
 		}
-		payload := make([]byte, videoPrefix+size)
+		wire := make([]byte, headerBytes+videoPrefix+size)
+		payload := wire[headerBytes:]
 		wireOrder.PutUint32(payload, frame.Generation)
 		wireOrder.PutUint32(payload[4:], frame.Number)
 		wireOrder.PutUint64(payload[8:], frame.CaptureUS)
@@ -115,7 +116,7 @@ func (t *transport) nextVideo(now time.Time) *outbound {
 			work.ackDeadline = now.Add(ackWait)
 			work.frame.Data = nil // Outstanding packets retain their own retry payload.
 		}
-		return &outbound{kind: packetVideo, payload: payload, deadline: work.deadline, video: work}
+		return &outbound{kind: packetVideo, payload: payload, videoWire: wire, deadline: work.deadline, video: work}
 	}
 	return nil
 }

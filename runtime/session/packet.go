@@ -77,9 +77,16 @@ func parsePacket(wire []byte, sent uint32) (packet, error) {
 
 func (p packet) marshal() []byte {
 	wire := make([]byte, headerBytes+len(p.payload))
+	p.writeHeader(wire)
+	copy(wire[headerBytes:], p.payload)
+	return wire
+}
+
+func (p packet) writeHeader(wire []byte) {
 	wireOrder.PutUint16(wire, 0x5256)
 	wire[2] = 1
 	wire[3] = p.kind
+	wire[4] = 0
 	if p.ackLargest != 0 {
 		wire[4] = 1
 	}
@@ -88,8 +95,6 @@ func (p packet) marshal() []byte {
 	wireOrder.PutUint32(wire[12:], p.ackLargest)
 	wireOrder.PutUint64(wire[16:], p.ackMask)
 	wireOrder.PutUint16(wire[24:], p.ackDelay)
-	copy(wire[headerBytes:], p.payload)
-	return wire
 }
 
 type packetHistory struct {

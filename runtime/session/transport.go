@@ -17,13 +17,14 @@ const (
 )
 
 type outbound struct {
-	kind     byte
-	payload  []byte
-	deadline time.Time
-	number   uint32
-	attempts int
-	done     bool
-	video    *outFrame
+	kind      byte
+	payload   []byte
+	videoWire []byte // Includes the reserved header and aliases payload after it.
+	deadline  time.Time
+	number    uint32
+	attempts  int
+	done      bool
+	video     *outFrame
 }
 
 type sentRecord struct {
@@ -500,7 +501,13 @@ func (t *transport) transmit(kind byte, payload []byte, item *outbound, now time
 	t.packetNo++
 	largest, mask, delay := t.recent.ack(now)
 	p := packet{kind: kind, number: t.packetNo, ackLargest: largest, ackMask: mask, ackDelay: delay, payload: payload}
-	wire := p.marshal()
+	var wire []byte
+	if item != nil && item.videoWire != nil {
+		wire = item.videoWire
+		p.writeHeader(wire)
+	} else {
+		wire = p.marshal()
+	}
 	if err := t.session.conn.SetWriteDeadline(now.Add(frameLifetime)); err != nil {
 		return err
 	}
