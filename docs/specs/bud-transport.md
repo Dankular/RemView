@@ -2,7 +2,7 @@
 
 ## Reference evidence and scope
 
-Parsec’s engineering talk describes sequence numbers, typed packets, windows, ACKs, RTT estimation, keepalives, fast resend, timer-based resend, and selective reliability. The Windows `150-104a` DLL contains `bud_write_packet`, `bud_thread`, NAT, and encoder bitrate markers. This specification defines **RemoteView UDP v1**, its own packet format and tuning, based on those architectural principles. The shipped evidence does not establish Parsec’s current byte layout or thresholds. [Parsec engineering talk](https://www.slideshare.net/slideshow/building-a-udp-protocol-for-cloud-gaming/73546584) · [Parsec stats](https://support.parsec.app/hc/en-us/articles/32381603663636-Stream-Overlay-Stats-and-Logging) · [Artifact evidence](README.md)
+Parsec’s engineering talk describes sequence numbers, typed packets, windows, ACKs, RTT estimation, keepalives, fast resend, timer-based resend, and selective reliability. The Windows `150-104a` DLL contains `bud_write_packet`, `bud_thread`, NAT, and encoder bitrate markers. This specification defines **RemoteView UDP v1**, its own packet format and tuning, based on those architectural principles. The Windows portable build exposes a seven-byte inner BUD header, a per-channel feedback vector and profile-indexed congestion thresholds. See the [Parsec binary reference](parsec-bud-reference.md) for offsets, values and evidence. [Parsec engineering talk](https://www.slideshare.net/slideshow/building-a-udp-protocol-for-cloud-gaming/73546584) · [Parsec stats](https://support.parsec.app/hc/en-us/articles/32381603663636-Stream-Overlay-Stats-and-Logging) · [Artifact evidence](README.md)
 
 ## Packet framing
 
