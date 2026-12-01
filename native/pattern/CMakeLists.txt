@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.21)
+project(RemViewChromaPattern LANGUAGES CXX)
+if (NOT WIN32)
+    message(FATAL_ERROR "The chroma fixture is a Windows desktop application.")
+endif()
+
+add_executable(remview-pattern chroma_pattern.cpp)
+target_compile_features(remview-pattern PRIVATE cxx_std_17)
+target_link_libraries(remview-pattern PRIVATE gdi32 user32 shcore)
+if (MINGW)
+    target_link_options(remview-pattern PRIVATE -municode -static)
+endif()

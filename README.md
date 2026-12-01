@@ -7,13 +7,15 @@ RemoteView is a Windows project for low-latency game and desktop streaming with 
 | Component | Role |
 | --- | --- |
 | Virtual display | VirtualDrivers’ Virtual Display Driver provides the Windows virtual monitor, display modes, and IddCx frame loop. Its source is included here as the display component. [Upstream VDD](https://github.com/VirtualDrivers/Virtual-Display-Driver) |
-| Video | RemoteView’s design captures the selected virtual monitor with DXGI and passes GPU-resident textures into hardware HEVC 4:4:4 encoding. Intel Arc is the first target. |
-| Network | RemoteView’s planned UDP transport uses authenticated peer discovery, DTLS, selective retransmission, and encoder bitrate feedback. |
-| Input | RemoteView’s planned KMDF/UdeCx driver presents a remote controller to Windows as a virtual USB gamepad. |
+| Video | The Windows capture tool selects a DXGI output and configures an Intel oneVPL hardware HEVC 4:4:4 encoder. [Capture build and qualification](native/video/README.md) |
+| Network | The host and viewer support pinned DTLS 1.2 over direct UDP or ICE, with WSS pairing, local STUN/TURN coverage, and a BUD-inspired transport. [Runtime](runtime/README.md) |
+| Input | The Linux bridge forwards raw HID reports and feedback through UHID, with an Xbox-style evdev/uinput fallback. Windows-host virtual USB support is in design. [Native USB design](docs/specs/native-usb-controllers.md) |
 
 ## Current milestone
 
 Windows x64 CI builds the upstream display-driver baseline and runs five portable frame-state tests. The Intel Arc probe has verified oneVPL 2.17 and a D3D11 H.264 session. We are qualifying the GPU surface handoff and a **1080p120 HEVC 4:4:4** profile, starting with 1080p60 and a **0.5 ms p95** active capture-loop target. [Intel Arc results](tools/direct-encode/results.md)
+
+The runtime has carried a lossless software-generated 1080p60 4:4:4 fixture through its complete WSS, ICE, and DTLS path. The decoded pixels matched the input. The Windows hardware stream and end-to-end latency remain qualification targets.
 
 The [technical specifications](docs/specs/README.md) cover DXGI capture, hardware encoding, DTLS sessions, and the BUD-inspired UDP transport.
 
