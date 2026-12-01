@@ -7,13 +7,15 @@ RemoteView is a Windows project for low-latency game and desktop streaming with 
 | Component | Role |
 | --- | --- |
 | Virtual display | VirtualDrivers’ Virtual Display Driver provides the Windows virtual monitor, display modes, and IddCx frame loop. Its source is included here as the display component. [Upstream VDD](https://github.com/VirtualDrivers/Virtual-Display-Driver) |
-| Video | RemoteView’s design submits the original GPU texture from that frame loop to a hardware encoder. Intel Arc is the first target. |
+| Video | RemoteView’s design captures the selected virtual monitor with DXGI and passes GPU-resident textures into hardware HEVC 4:4:4 encoding. Intel Arc is the first target. |
 | Network | RemoteView’s planned UDP transport uses authenticated peer discovery, DTLS, selective retransmission, and encoder bitrate feedback. |
 | Input | RemoteView’s planned KMDF/UdeCx driver presents a remote controller to Windows as a virtual USB gamepad. |
 
 ## Current milestone
 
-Windows x64 CI builds the upstream display-driver baseline and runs five portable frame-state tests. The Intel Arc probe has verified oneVPL 2.17 and a D3D11 H.264 session. Direct import of the original IddCx texture, safe reuse, and the target of **1080p60 with 0.5 ms p95 active frame-loop work** remain under qualification. [Intel Arc results](tools/direct-encode/results.md)
+Windows x64 CI builds the upstream display-driver baseline and runs five portable frame-state tests. The Intel Arc probe has verified oneVPL 2.17 and a D3D11 H.264 session. We are qualifying the GPU surface handoff and a **1080p120 HEVC 4:4:4** profile, starting with 1080p60 and a **0.5 ms p95** active capture-loop target. [Intel Arc results](tools/direct-encode/results.md)
+
+The [technical specifications](docs/specs/README.md) cover DXGI capture, hardware encoding, DTLS sessions, and the BUD-inspired UDP transport.
 
 ## Development
 

@@ -1,5 +1,7 @@
 # Direct GPU game streaming
 
+This document records the direct IddCx texture experiment and its original qualification milestone. The [technical specifications](../../specs/README.md) now define the Windows DXGI production path, HEVC 4:4:4 profile, and transport.
+
 ## Goal
 
 Build a Windows game-streaming host and client using VirtualDrivers’ Virtual Display Driver, a BUD-inspired UDP protocol, and a custom virtual USB gamepad driver. Keep the original desktop texture in GPU memory through hardware encoder submission. Make the display loop’s overhead measurable.
