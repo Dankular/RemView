@@ -92,7 +92,8 @@ type transport struct {
 	intervalStart                  time.Time
 	lossSampleStart                time.Time
 	lossSampleSent, lossSampleLost uint64
-	recentQueue, inflatedWindows   int
+	sendLimited, silenceCut        bool
+	inflatedWindows                int
 }
 
 type rttSample struct {
@@ -442,11 +443,13 @@ func (t *transport) maySend(payload int) bool {
 	bytes := payload + headerBytes + datagramOverhead + t.options.relayOverhead()
 	// The receiver can batch eight datagrams per ACK on short-RTT paths.
 	bdp := max(8*maxDatagram, int(t.stats.SmoothedRTT.Seconds()*float64(t.stats.BitrateTarget)/8))
-	if t.stats.InFlightBytes+bytes > bdp {
-		t.recentQueue++
+	if t.stats.InFlightBytes+bytes > bdp || t.credit < float64(bytes) {
+		if payload > 0 {
+			t.sendLimited = true
+		}
 		return false
 	}
-	return t.credit >= float64(bytes)
+	return true
 }
 
 func (t *transport) nextOutbound(now time.Time) *outbound {
@@ -539,6 +542,7 @@ func (t *transport) adjustRate(now time.Time) {
 		now.Sub(t.lastAckCut) >= max(20*time.Millisecond, 2*t.stats.SmoothedRTT) {
 		t.stats.BitrateTarget = min(t.options.MaxBitrate, max(64_000, t.stats.BitrateTarget/2))
 		t.lastAckCut = now
+		t.silenceCut = true
 	}
 	elapsed := now.Sub(t.intervalStart)
 	if elapsed < max(100*time.Millisecond, t.stats.SmoothedRTT) {
@@ -573,9 +577,11 @@ func (t *transport) adjustRate(now time.Time) {
 	switch {
 	case lossCongestion || t.inflatedWindows >= 2:
 		t.stats.BitrateTarget = min(t.options.MaxBitrate, max(64_000, t.stats.BitrateTarget*4/5))
-	case t.intervalLost == 0 && t.intervalSent > 0 && t.recentQueue > 0 && now.Sub(t.lastAck) < 2*t.stats.SmoothedRTT:
+	case t.intervalLost == 0 && t.intervalSent > 0 && t.sendLimited && !t.silenceCut && t.lastAck.After(t.intervalStart) &&
+		(t.stats.InFlightBytes == 0 || now.Sub(t.lastAck) < max(20*time.Millisecond, 2*t.stats.SmoothedRTT)):
 		t.stats.BitrateTarget = min(t.options.MaxBitrate, t.stats.BitrateTarget+max(250_000, t.stats.BitrateTarget/20))
 	}
 	t.intervalStart, t.intervalRTT = now, 0
-	t.intervalSent, t.intervalLost, t.intervalBytes, t.recentQueue = 0, 0, 0, 0
+	t.intervalSent, t.intervalLost, t.intervalBytes = 0, 0, 0
+	t.sendLimited, t.silenceCut = false, false
 }

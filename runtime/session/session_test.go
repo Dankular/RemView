@@ -391,3 +391,34 @@ func TestVideoAckAfterSendDeadline(t *testing.T) {
 		t.Fatal("late ACK did not drain the picture")
 	}
 }
+
+func TestPacingLimitedVideoRecoversAfterCongestion(t *testing.T) {
+	start := time.Now()
+	tr := newTransport(nil, Options{MaxBitrate: 12_000_000}, start)
+	tr.stats.BitrateTarget = 307_200
+	tr.stats.SmoothedRTT = time.Millisecond
+	tr.credit = 0
+	tr.video = []*outFrame{{frame: Frame{Data: make([]byte, videoChunk)}, deadline: start.Add(frameLifetime)}}
+	if tr.nextVideo(start) != nil {
+		t.Fatal("pacer sent a fragment without credit")
+	}
+	tr.intervalSent = 3
+	tr.lastAck = start.Add(90 * time.Millisecond)
+	tr.adjustRate(start.Add(100 * time.Millisecond))
+	if tr.stats.BitrateTarget != 557_200 {
+		t.Fatalf("clean, pacing-limited interval ended at %d bps", tr.stats.BitrateTarget)
+	}
+	// Idle or stale feedback must never drive another increase.
+	for i := 2; i <= 3; i++ {
+		tr.intervalSent = 3
+		if i == 2 {
+			tr.lastAck = start.Add(190 * time.Millisecond)
+		} else {
+			tr.nextVideo(start.Add(210 * time.Millisecond))
+		}
+		tr.adjustRate(start.Add(time.Duration(i) * 100 * time.Millisecond))
+		if tr.stats.BitrateTarget != 557_200 {
+			t.Fatal("increased without current demand and feedback")
+		}
+	}
+}
