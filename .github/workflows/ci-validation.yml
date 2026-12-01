@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [x64, ARM64]
+        platform: [x64]
 
     steps:
       - name: Checkout
@@ -41,7 +41,6 @@ jobs:
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57  # v3.0.0
 
       - name: Test RemView frame state
-        if: matrix.platform == 'x64'
         shell: pwsh
         run: |
           cmake -S tests/direct-encode -B out/direct-encode-tests

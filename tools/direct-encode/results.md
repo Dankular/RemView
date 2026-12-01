@@ -12,6 +12,9 @@ Windows 11 25H2, build 26200. Intel Arc 130V, graphics driver 32.0.101.8974. The
 | Share-enabled BGRA alongside an externally bound device | Process exited with code 9 after entering the import step. An earlier WSL launch timed out. No encode result was produced. |
 | Portable frame-state tests | Five passed, covering admission, accepted and busy submissions, accepted input without immediate output, and stale completions |
 | Local upstream driver build | Windows MSBuild reached the project and failed with MSB4019 because the MSVC 14.51 props file was missing. |
+| Hosted Windows x64 baseline | Five portable tests passed. The workflow built `MttVDD.dll` for x86-64 and included the INF, settings, and a CI test-signed catalog. [Windows x64 job](https://github.com/Dankular/RemView/actions/runs/46618530239/job/142541842140) |
+
+The initial workflow also ran upstream's ARM64 job, which reported a missing InfVerif DLL and a linker code-generation error. RemView CI targets x64 for the Intel Arc milestone. The published x64 artifacts are development packages with a CI test certificate.
 
 Run `Test-IntelRuntime.ps1` in 64-bit Windows PowerShell for a capability report. To run the synthetic shared-import diagnostic, add `-EncodeSyntheticFrame` and select `-SyntheticFormat BGRA`, `BGRAShared`, or `NV12Shared` in separate processes. Use the result's `Stage` and `Status` to distinguish capability queries from an actual encoded bitstream. A reported import error is evidence for the tested synthetic configuration only.
 
