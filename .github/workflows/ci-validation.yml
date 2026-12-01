@@ -40,6 +40,17 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57  # v3.0.0
 
+      - name: Test RemView frame state
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          cmake -S tests/direct-encode -B out/direct-encode-tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build out/direct-encode-tests --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir out/direct-encode-tests -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Install Windows Driver Kit (IddCx headers)
         shell: pwsh
         run: |
