@@ -31,6 +31,11 @@ type config struct {
 	hwaccel                                   string
 	limit                                     uint
 	captureControl, noSharpen                 bool
+	hubFile                                   string // node file for hub mode
+	transport                                 string // auto, direct or relay
+	km                                        bool   // keyboard and mouse control
+	kmSelftest                                bool   // scripted viewer input for qualification
+	kmHook                                    kmHook
 }
 
 func main() {
@@ -44,7 +49,7 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: remview identity|host|viewer|inspect|pad-info [options]")
+		return errors.New("usage: remview identity|node|host|viewer|inspect|pad-info [options]")
 	}
 	switch args[0] {
 	case "identity":
@@ -79,6 +84,8 @@ func run(ctx context.Context, args []string) error {
 			return errors.New("usage: remview inspect --input <file> [--width 1920 --height 1080]")
 		}
 		return inspect(*path, uint32(*width), uint32(*height))
+	case "node":
+		return nodeCommand(ctx, args[1:])
 	case "host", "viewer":
 		cfg, err := parseConfig(args[0], args[1:])
 		if err != nil {
@@ -102,6 +109,10 @@ func parseConfig(command string, args []string) (config, error) {
 	fs.StringVar(&cfg.peerDevice, "peer-device", "", "authorized remote pairing device ID")
 	fs.StringVar(&cfg.tokenFile, "signal-token-file", "", "private pairing bearer token file")
 	fs.StringVar(&cfg.caFile, "signal-ca", "", "optional CA PEM for a private signaling service")
+	fs.StringVar(&cfg.hubFile, "hub-config", "", "enrolled node file for hub mode (see remview node enroll)")
+	fs.StringVar(&cfg.transport, "transport", "auto", "hub mode path policy: auto, direct or relay")
+	fs.BoolVar(&cfg.kmSelftest, "km-selftest", false, "viewer: send a scripted input sequence instead of capturing the keyboard and mouse")
+	fs.BoolVar(&cfg.km, "km", false, "remote keyboard and mouse control (host injects through the remview-hid driver, viewer captures)")
 	fs.StringVar(&cfg.iceFile, "ice-config", "", "optional ICE options JSON with STUN/TURN servers and credentials")
 	fs.UintVar(&cfg.width, "width", 1920, "encoder width or viewer maximum")
 	fs.UintVar(&cfg.height, "height", 1080, "encoder height or viewer maximum")
@@ -134,7 +145,17 @@ func parseConfig(command string, args []string) (config, error) {
 	if fs.NArg() != 0 || cfg.identity == "" {
 		return cfg, errors.New("supply an --identity file")
 	}
-	if cfg.signal == "" {
+	if cfg.transport != "auto" && cfg.transport != "direct" && cfg.transport != "relay" {
+		return cfg, errors.New("--transport must be auto, direct or relay")
+	}
+	if cfg.hubFile != "" {
+		if cfg.signal != "" || cfg.listen != "" || cfg.peer != "" || cfg.device != "" || cfg.tokenFile != "" || cfg.caFile != "" || cfg.iceFile != "" {
+			return cfg, errors.New("--hub-config replaces the direct and signaling options")
+		}
+		if cfg.role == session.Viewer && cfg.peerDevice == "" {
+			return cfg, errors.New("a viewer needs --peer-device, the machine to control")
+		}
+	} else if cfg.signal == "" {
 		if cfg.listen == "" || cfg.peer == "" || cfg.pin == "" || cfg.device != "" ||
 			cfg.peerDevice != "" || cfg.tokenFile != "" || cfg.caFile != "" || cfg.iceFile != "" {
 			return cfg, errors.New("direct peer mode requires --listen, --peer, and --peer-fingerprint")
@@ -214,6 +235,15 @@ func connect(ctx context.Context, cfg config) error {
 		return err
 	}
 	caps := uint16(session.CapabilityVideo)
+	if cfg.km {
+		caps |= session.CapabilityKeyboardMouse
+		hook, closeKM, err := newKMHook(cfg.role, cfg.kmSelftest)
+		if err != nil {
+			return err
+		}
+		defer closeKM()
+		cfg.kmHook = hook
+	}
 	if pad != nil {
 		caps |= session.CapabilityNativeGamepad
 	}

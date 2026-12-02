@@ -18,6 +18,9 @@ import (
 )
 
 func openSession(ctx context.Context, cfg config, identity *session.Identity, options session.Options) (*session.Session, func(), error) {
+	if cfg.hubFile != "" {
+		return openHubSession(ctx, cfg, identity, options)
+	}
 	if cfg.signal == "" {
 		udp, err := session.Listen(cfg.listen)
 		if err != nil {

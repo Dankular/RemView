@@ -37,3 +37,19 @@ The [Windows build workflow](.github/workflows/ci-validation.yml) publishes a te
 ## Upstream attribution
 
 The display component comes from the VirtualDrivers project and Microsoft’s original IddCx sample. Upstream documentation covers standalone VDD releases, configuration, and contributor credits. [Upstream VDD documentation](https://github.com/VirtualDrivers/Virtual-Display-Driver/blob/d7244969b2aa8bb38e76d79505eda217996cefea/README.md) · [MIT license](LICENSE)
+
+## Node network and remote input
+
+A hub lists enrolled machines; pick one and drive its keyboard and mouse while video streams peer to peer. Input is injected through the `remview-hid` virtual HID driver, not `SendInput`.
+
+```powershell
+# on the hub machine (Linux or Windows)
+remview-hub serve --data DIR --public-ip IP          # HTTPS 8444, STUN/TURN UDP 3478, relay UDP 49152-49252
+remview-hub node code --data DIR --id pc-host --name "Office PC" --host --controllers pc-view
+# on each node
+remview node enroll --hub https://IP:8444 --pin <hub fingerprint> --code <CODE>
+remview node host --km --capture remview-capture.exe --monitor '\.\DISPLAY1'   # elevated, signed-in session
+remview node connect --km                                                         # pick a machine; Ctrl+Alt+Shift+F12 releases input
+```
+
+`scripts/install-host-node.ps1` runs the host at logon. Designs and open items: [remote input](docs/specs/remote-input.md), [node registry](docs/specs/node-registry.md), [relay](docs/specs/relay.md).

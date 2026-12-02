@@ -1,0 +1,56 @@
+# Remote keyboard and mouse input
+
+## Scope
+
+A viewer controls a Windows host's keyboard and mouse over an established [RemoteView session](bud-transport.md). The host injects input through the `remview-hid` virtual HID driver (UMDF 2 + VHF), never `SendInput`. Windows hosts and viewers only. Capability bit `CapabilityKeyboardMouse = 1<<4` must be offered by both sides in HELLO.
+
+## Wire format
+
+Two packet kinds, viewer to host only. Integers are big-endian.
+
+| Kind | Payload | Delivery |
+| --- | --- | --- |
+| `0x07` KM state | 41 bytes | Latest state wins, no retry |
+| `0x08` KM edge | 7 bytes | Reliable ordered, 250 ms lifetime |
+
+KM state: `u32 number`, `u32 edge_watermark`, `u8 modifiers` (bit n = usage `0xE0+n`), `15-byte key bitmap` (usages `0x00–0x77`, bits for `0x00–0x03` must be zero), `u8 buttons` (bits 0–4 left, right, middle, back, forward), then `i32` cumulative `x`, `y`, `wheel`, `pan`. Wheel and pan use 120 units per notch.
+
+KM edge: `u32 edge_no` (from 1, contiguous), `u8 kind` (0 key, 1 button), `u8 code` (HID usage, or button index), `u8 down`.
+
+## Semantics
+
+- Motion is carried as running totals. The host applies the difference from the last total it saw, so a lost or reordered state packet never loses movement.
+- The viewer sends an initial neutral state (`number 1`) when the session becomes ready and before any edge.
+- Held keys and buttons are reconciled from a state only when its `edge_watermark` equals the last edge the host applied. A state in flight cannot undo a tap whose edge has not arrived yet.
+- The viewer repeats the latest state every 100 ms while idle, and at most every 8 ms while active.
+- Release-all: on session close, on neutralize (loss of input liveness, edge older than the 250 ms lifetime), or when the host stops receiving state for 250 ms, the host releases every key and button.
+- Wheel and pan remainders under one notch are carried by the host injector.
+
+## Host injection
+
+`kminput.Sink` maps events to `remview-hid` reports: mouse report ID 1 (buttons, `i16 dx`, `i16 dy`, `i8 wheel`, `i8 pan`) and keyboard report ID 2 (modifiers, 15-byte bitmap). Large motion is split across several reports. The injector runs elevated (the driver's device interface is restricted to SYSTEM and Administrators); see Host below.
+
+## Viewer capture
+
+`remview node connect --km` opens a small control window (`kminput.Capture`). Click it, or press the chord, to grab input; Ctrl+Alt+Shift+F12 releases it. While grabbed, mouse motion comes from Raw Input (relative, so acceleration is the host's) and keys from a low-level keyboard hook that swallows them locally, so Win keys and Alt+Tab reach the remote machine. Modifiers held when the grab starts (the chord) are never sent, so their release stays local. Releasing the grab sends key-up and button-up for everything held. The viewer keeps the true held state, so a dropped edge is corrected by the next state packet. Ctrl+Alt+Del and the secure desktop cannot be captured.
+
+`--km-selftest` replaces capture with a scripted sequence (sweep, A and left shift held 3 s, click, scroll) for qualification.
+
+## Host
+
+`remview node host --km` waits for approved controllers, opens the driver, and applies events with `kminput.Sink`. It must run elevated in the signed-in user's session: the driver accepts only SYSTEM and Administrators, and desktop capture needs the interactive session, so a SYSTEM service cannot do both. `scripts/install-host-node.ps1` registers it as a highest-privilege logon task.
+
+## Verified (2026-12-02, one PC, hub on sw01)
+
+Enrolled by pairing code, listed online, paired through the hub, 266 video frames and 72 input events delivered. A real cursor moved, A and left shift stayed down for the 3 s hold, the left click registered, and everything was released at the end. Killing the viewer process mid-hold released the key on the host in 187 ms (spec: 250 ms).
+
+## Safety
+
+- Control requires an approved pair in the hub; the hub refuses everything else.
+- Release-all on close, on the 250 ms input timeout, and when the viewer releases the grab.
+- Not built yet: a host-side indicator and kill hotkey, a per-session consent prompt, and an audit log. They need a host UI and a hub hook and are the next items.
+- Not verified: games that reject virtual HID devices, UAC and the secure desktop, absolute pointer, hosts other than the development PC.
+
+## Driver signing
+
+The driver is verified on a test machine with a self-signed catalog whose certificate is in LocalMachine Root and TrustedPublisher. Other machines need attestation signing.

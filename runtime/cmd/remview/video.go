@@ -205,6 +205,11 @@ func runHost(ctx context.Context, peer *session.Session, cfg config, pad *native
 			if err := norm.event(ctx, peer, ev); err != nil {
 				return fmt.Errorf("normalized controller: %w", err)
 			}
+			if cfg.kmHook != nil {
+				if err := cfg.kmHook(ctx, peer, ev); err != nil {
+					return fmt.Errorf("keyboard and mouse: %w", err)
+				}
+			}
 			if ev.Kind == session.EventNeutral && pad != nil {
 				_ = pad.Close()
 			}
@@ -402,6 +407,11 @@ func runViewer(ctx context.Context, peer *session.Session, cfg config, pad *nati
 			}
 			if err := norm.event(ctx, peer, ev); err != nil {
 				return fmt.Errorf("normalized controller: %w", err)
+			}
+			if cfg.kmHook != nil {
+				if err := cfg.kmHook(ctx, peer, ev); err != nil {
+					return fmt.Errorf("keyboard and mouse: %w", err)
+				}
 			}
 			if ev.Kind == session.EventNeutral && pad != nil {
 				_ = pad.Close()
