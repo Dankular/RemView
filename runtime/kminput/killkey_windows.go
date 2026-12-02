@@ -60,3 +60,34 @@ func KillHotkey(ctx context.Context, kill func()) error {
 	}
 	return err
 }
+
+var pMessageBox = user32.NewProc("MessageBoxW")
+
+// Consent asks the person at the host whether to allow remote control from who. It returns false on No.
+// The dialog is topmost and, when the host is unattended, stays open until someone answers; the caller
+// treats an unanswered dialog as denial by giving the session no input until it returns true.
+func Consent(who string) bool {
+	const yesNo, iconWarning, topmost, setForeground, idYes = 0x4, 0x30, 0x40000, 0x10000, 6
+	text, _ := syscall.UTF16PtrFromString("Allow " + who + " to control this computer's keyboard and mouse?")
+	title, _ := syscall.UTF16PtrFromString("RemView remote control request")
+	r, _, _ := pMessageBox.Call(0, uintptr(unsafe.Pointer(text)), uintptr(unsafe.Pointer(title)), yesNo|iconWarning|topmost|setForeground)
+	return r == idYes
+}
+
+var (
+	pFindWindow = user32.NewProc("FindWindowW")
+)
+
+// CloseConsent dismisses any consent dialogs this process left open, so one session's unanswered request
+// is not mistaken for the next session's. Answering a closed dialog counts as refusal.
+func CloseConsent() {
+	title, _ := syscall.UTF16PtrFromString("RemView remote control request")
+	for {
+		h, _, _ := pFindWindow.Call(0, uintptr(unsafe.Pointer(title)))
+		if h == 0 {
+			return
+		}
+		pPostMessage.Call(h, 0x0111, 7, 0) // WM_COMMAND IDNO: a Yes/No box ignores WM_CLOSE
+		time.Sleep(20 * time.Millisecond)
+	}
+}

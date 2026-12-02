@@ -138,3 +138,24 @@ func clamp8(v int32) int8 {
 	}
 	return int8(v)
 }
+
+// Gate wraps an Injector and discards reports while open() returns false, so the sink keeps its edge and
+// state bookkeeping in step with the viewer even before the person at the host has agreed.
+type Gate struct {
+	Injector
+	Open func() bool
+}
+
+func (g Gate) Mouse(buttons uint8, dx, dy int16, wheel, pan int8) error {
+	if !g.Open() {
+		return nil
+	}
+	return g.Injector.Mouse(buttons, dx, dy, wheel, pan)
+}
+
+func (g Gate) Keyboard(modifiers uint8, keys [15]byte) error {
+	if !g.Open() {
+		return nil
+	}
+	return g.Injector.Keyboard(modifiers, keys)
+}

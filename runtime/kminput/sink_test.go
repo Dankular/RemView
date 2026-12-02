@@ -117,3 +117,19 @@ func TestSenderReleaseAll(t *testing.T) {
 		t.Fatalf("not released: %+v edges %d", last, len(l.edges))
 	}
 }
+
+func TestGateDropsUntilOpen(t *testing.T) {
+	f := &fake{}
+	open := false
+	g := Gate{Injector: f, Open: func() bool { return open }}
+	_ = g.Mouse(1, 5, 5, 0, 0)
+	_ = g.Keyboard(0, [15]byte{1})
+	if len(f.mice) != 0 || len(f.kbd) != 0 {
+		t.Fatalf("gate leaked reports: %+v", f)
+	}
+	open = true
+	_ = g.Mouse(1, 5, 5, 0, 0)
+	if len(f.mice) != 1 {
+		t.Fatal("gate did not pass reports once open")
+	}
+}

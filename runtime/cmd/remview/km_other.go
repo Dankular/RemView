@@ -8,6 +8,6 @@ import (
 	"github.com/Dankular/RemView/runtime/session"
 )
 
-func newKMHook(session.Role, bool) (kmHook, func(), error) {
+func newKMHook(session.Role, bool, bool) (kmHook, func(), error) {
 	return nil, nil, errors.New("keyboard and mouse control is only available on Windows")
 }

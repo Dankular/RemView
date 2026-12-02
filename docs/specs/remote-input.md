@@ -50,7 +50,7 @@ Enrolled by pairing code, listed online, paired through the hub, 266 video frame
 - Release-all on close, on the 250 ms input timeout, and when the viewer releases the grab.
 - Host indicator and kill: when a controller attaches, the host beeps, prints `REMOTE CONTROL ACTIVE`, and registers Ctrl+Alt+Shift+F11, which releases all input and closes the session (verified: chord injected on the host ended a live session mid-hold).
 - Audit: the hub logs enrollments, denied requests and viewer connects ([node registry](node-registry.md#audit-log)).
-- Not built: an interactive per-session consent prompt. Approval is the hub's controller list, so consent is granted ahead of time by whoever administers the host.
+- Consent: `remview node host --consent` shows a topmost Yes/No dialog when a viewer attaches. Input is discarded (`kminput.Gate`) until Yes; No ends the session; a dialog left open when the session ends is dismissed as No. Verified live: Yes let the scripted input move the cursor (1200 to 1480), hold A and click; No produced no input and closed the session. Without `--consent`, approval is only the hub's controller list.
 - Not verified: games that reject virtual HID devices, UAC and the secure desktop, absolute pointer, hosts other than the development PC.
 
 ## Driver signing

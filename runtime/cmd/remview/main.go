@@ -35,6 +35,7 @@ type config struct {
 	transport                                 string // auto, direct or relay
 	km                                        bool   // keyboard and mouse control
 	kmSelftest                                bool   // scripted viewer input for qualification
+	consent                                   bool   // host: ask the person at this computer before accepting input
 	kmHook                                    kmHook
 }
 
@@ -111,6 +112,7 @@ func parseConfig(command string, args []string) (config, error) {
 	fs.StringVar(&cfg.caFile, "signal-ca", "", "optional CA PEM for a private signaling service")
 	fs.StringVar(&cfg.hubFile, "hub-config", "", "enrolled node file for hub mode (see remview node enroll)")
 	fs.StringVar(&cfg.transport, "transport", "auto", "hub mode path policy: auto, direct or relay")
+	fs.BoolVar(&cfg.consent, "consent", false, "host: ask the person at this computer before accepting keyboard and mouse input from a viewer")
 	fs.BoolVar(&cfg.kmSelftest, "km-selftest", false, "viewer: send a scripted input sequence instead of capturing the keyboard and mouse")
 	fs.BoolVar(&cfg.km, "km", false, "remote keyboard and mouse control (host injects through the remview-hid driver, viewer captures)")
 	fs.StringVar(&cfg.iceFile, "ice-config", "", "optional ICE options JSON with STUN/TURN servers and credentials")
@@ -237,7 +239,7 @@ func connect(ctx context.Context, cfg config) error {
 	caps := uint16(session.CapabilityVideo)
 	if cfg.km {
 		caps |= session.CapabilityKeyboardMouse
-		hook, closeKM, err := newKMHook(cfg.role, cfg.kmSelftest)
+		hook, closeKM, err := newKMHook(cfg.role, cfg.kmSelftest, cfg.consent)
 		if err != nil {
 			return err
 		}
