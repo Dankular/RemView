@@ -30,10 +30,11 @@ The permission handler refuses peers that are loopback, private, link-local, mul
 
 - Automated: `runtime/hub` runs enrollment, signaling, credentials and a relay-only session with a keyboard and mouse edge delivered across it.
 - Deployed on sw01 as `remview-hub.service`: the hub answers locally and on its public address, and STUN replies from the relay port.
+- Live relay-only session (2026-12-02): two Linux nodes on sw01 enrolled by pairing code, paired through the hub with `--transport relay`, and the viewer received 180 of 180 HEVC access units over `ICE relay to relay UDP` via the public relay address (RTT about 1.3 ms, zero loss). This exercises the TURN allocation, credentials and permission handler on the real address, but both nodes shared one host, so it says nothing about NAT traversal or WAN latency.
 
 ## Known limit on the development PC
 
-The development PC runs GameBond with ProxiFyre. From that PC, TCP connections to sw01 on 8444 and UDP to 3478 are reset or dropped (connect succeeds, data does not), while the same checks on sw01 pass. Port 9443 works, so this is the PC's path, not the hub. Validation from that PC used an SSH tunnel to the hub and `--transport direct`; relay-over-Internet needs a node on another network. Nodes on ordinary networks are not affected.
+The development PC runs GameBond with ProxiFyre. From that PC, TCP connections to sw01 on 8444 and UDP to 3478 are reset or dropped (connect succeeds, data does not), while the same checks on sw01 pass. Port 9443 works, so this is the PC's path, not the hub. Validation from that PC used an SSH tunnel to the hub and `--transport direct`; a relay session between nodes on genuinely different networks is still untested. Nodes on ordinary networks are not affected.
 
 ## Not yet measured
 
