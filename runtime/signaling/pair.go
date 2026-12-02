@@ -27,6 +27,10 @@ const (
 	maxMessage   = 16 << 10
 	pairTimeout  = 60 * time.Second
 	deviceHeader = "X-RemView-Device"
+	// PeerHeader names the remote device so a multi-device service can route before reading a message.
+	PeerHeader = "X-RemView-Peer"
+	// DeviceHeader names the authenticating device.
+	DeviceHeader = deviceHeader
 )
 
 type ServerConfig struct {
@@ -266,6 +270,7 @@ func Exchange(ctx context.Context, cfg ClientOptions) (Peer, error) {
 	defer cancel()
 	header := make(http.Header)
 	header.Set(deviceHeader, cfg.Device)
+	header.Set(PeerHeader, cfg.Peer)
 	header.Set("Authorization", "Bearer "+cfg.Token)
 	httpClient := *http.DefaultClient
 	if cfg.HTTPClient != nil {
@@ -344,7 +349,7 @@ func write(ctx context.Context, c *websocket.Conn, m message) error {
 }
 
 func validate(m message, wantType, wantTo string) error {
-	const caps = session.CapabilityVideo | session.CapabilityGamepad | session.CapabilityNativeGamepad
+	const caps = session.CapabilityVideo | session.CapabilityGamepad | session.CapabilityNativeGamepad | session.CapabilityKeyboardMouse
 	if m.Version != 1 || m.Type != wantType || !validDevice(m.To) || m.To != wantTo ||
 		!validHex(m.Fingerprint, 32) || m.Capabilities == 0 || m.Capabilities&^caps != 0 {
 		return errors.New("invalid pairing message")
@@ -360,6 +365,9 @@ func validate(m message, wantType, wantTo string) error {
 	}
 	return nil
 }
+
+// ValidDevice reports whether s is an acceptable device identifier.
+func ValidDevice(s string) bool { return validDevice(s) }
 
 func validDevice(s string) bool {
 	return len(s) > 0 && len(s) <= 128 && strings.IndexFunc(s, func(r rune) bool {

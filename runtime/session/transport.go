@@ -39,25 +39,32 @@ type transport struct {
 	options Options
 	start   time.Time
 
-	stats                   Stats
-	lastSent, lastRecv      time.Time
-	lastAck, lastAckCut     time.Time
-	nextAck                 time.Time
-	acksPending             int
-	highestAcked            [3]uint32
-	recent                  packetHistory
-	sent                    map[uint32]*sentRecord
-	packetNo                uint32
-	controlNo, edgeNo       uint32
-	controlSent, edgeSent   map[uint32]*outbound
-	controlOrder, edgeOrder orderedReceive
-	priority                []*outbound
-	videoRetry              []*outbound
-	video                   []*outFrame
-	videoFrames             int
-	drains                  []chan error
-	closing                 *outbound
-	ended                   bool
+	stats                    Stats
+	lastSent, lastRecv       time.Time
+	lastAck, lastAckCut      time.Time
+	nextAck                  time.Time
+	acksPending              int
+	highestAcked             [3]uint32
+	recent                   packetHistory
+	sent                     map[uint32]*sentRecord
+	packetNo                 uint32
+	controlNo, edgeNo        uint32
+	controlSent, edgeSent    map[uint32]*outbound
+	controlOrder, edgeOrder  orderedReceive
+	kmEdgeNo                 uint32
+	kmEdgeSent               map[uint32]*outbound
+	kmEdgeOrder              orderedReceive
+	nextKM                   *KMState
+	lastKM, kmHeld, kmTotals KMState
+	kmSentAt                 time.Time
+	appliedKM, appliedKMEdge uint32
+	priority                 []*outbound
+	videoRetry               []*outbound
+	video                    []*outFrame
+	videoFrames              int
+	drains                   []chan error
+	closing                  *outbound
+	ended                    bool
 
 	peer             Options
 	ready            bool
@@ -105,8 +112,8 @@ func newTransport(s *Session, opts Options, now time.Time) *transport {
 	return &transport{
 		session: s, options: opts, start: now, lastSent: now, lastRecv: now, lastAck: now, lastAckCut: now,
 		sent: make(map[uint32]*sentRecord), controlSent: make(map[uint32]*outbound),
-		edgeSent: make(map[uint32]*outbound), partials: make(map[uint32]*inFrame),
-		controlOrder: orderedReceive{next: 1}, edgeOrder: orderedReceive{next: 1},
+		edgeSent: make(map[uint32]*outbound), kmEdgeSent: make(map[uint32]*outbound), partials: make(map[uint32]*inFrame),
+		controlOrder: orderedReceive{next: 1}, edgeOrder: orderedReceive{next: 1}, kmEdgeOrder: orderedReceive{next: 1},
 		credit: 2 * maxDatagram, creditAt: now, intervalStart: now, lossSampleStart: now, txIDR: true, rxIDR: true,
 		stats: Stats{SmoothedRTT: 50 * time.Millisecond, RTTVariation: 25 * time.Millisecond,
 			BitrateTarget: min(12_000_000, opts.MaxBitrate)},
@@ -136,6 +143,10 @@ func (t *transport) command(cmd command, now time.Time) {
 		err = t.sendSnapshot(e.Snapshot)
 	case EventEdge:
 		err = t.sendEdge(e.Edge, now)
+	case EventKMState:
+		err = t.sendKMState(e.KM)
+	case EventKMEdge:
+		err = t.sendKMEdge(e.KMEdge, now)
 	case EventRequestIDR:
 		err = t.requestIDR(e.Generation, now, false)
 	case EventNativeGamepad:
@@ -188,6 +199,10 @@ func (t *transport) receive(data []byte, now time.Time) error {
 		processErr = t.receiveSnapshot(p.payload, now)
 	case packetEdge:
 		processErr = t.edgeOrder.accept(p.payload, func(edge []byte) error { return t.receiveEdge(edge, now) })
+	case packetKMState:
+		processErr = t.receiveKMState(p.payload, now)
+	case packetKMEdge:
+		processErr = t.kmEdgeOrder.accept(p.payload, func(edge []byte) error { return t.receiveKMEdge(edge, now) })
 	}
 	if processErr != nil {
 		t.stats.InvalidPackets++
@@ -247,6 +262,10 @@ func (t *transport) validPayload(p packet) bool {
 		}
 		number := wireOrder.Uint32(data)
 		return number > 0 && number <= counterLimit
+	case packetKMState:
+		return t.options.Role == Host && t.ready && t.capabilities&CapabilityKeyboardMouse != 0 && validKMStatePayload(data)
+	case packetKMEdge:
+		return t.options.Role == Host && t.ready && t.capabilities&CapabilityKeyboardMouse != 0 && validKMEdgePayload(data)
 	default:
 		return false
 	}
@@ -278,7 +297,7 @@ func (t *transport) acceptAck(p packet, now time.Time) {
 		}
 		if r.item != nil {
 			t.finish(r.item)
-			if r.item.kind == packetEdge || r.item.kind == packetSnapshot {
+			if r.item.kind == packetEdge || r.item.kind == packetSnapshot || r.item.kind == packetKMEdge || r.item.kind == packetKMState {
 				t.stats.InputAckRTT = now.Sub(r.at)
 			}
 		}
@@ -323,11 +342,11 @@ func (t *transport) lose(sent *sentRecord, now time.Time, fast bool) {
 	t.stats.LostPackets++
 	t.intervalLost++
 	item := sent.item
-	if item == nil || item.done || item.kind == packetSnapshot {
+	if item == nil || item.done || item.kind == packetSnapshot || item.kind == packetKMState {
 		return
 	}
 	switch item.kind {
-	case packetControl, packetEdge:
+	case packetControl, packetEdge, packetKMEdge:
 		if now.Add(t.stats.SmoothedRTT / 2).After(item.deadline) {
 			return
 		}
@@ -356,6 +375,8 @@ func (t *transport) finish(item *outbound) {
 		delete(t.controlSent, item.number)
 	case packetEdge:
 		delete(t.edgeSent, item.number)
+	case packetKMEdge:
+		delete(t.kmEdgeSent, item.number)
 	case packetVideo:
 		item.video.outstanding--
 		t.finishVideo(item.video)
@@ -386,6 +407,15 @@ func (t *transport) advance(now time.Time) error {
 			break
 		}
 	}
+	for _, item := range t.kmEdgeSent {
+		if !now.Before(item.deadline) {
+			t.neutralize()
+			for _, pending := range t.kmEdgeSent {
+				t.finish(pending)
+			}
+			break
+		}
+	}
 	rto := max(20*time.Millisecond, t.stats.SmoothedRTT+4*t.stats.RTTVariation)
 	for number, sent := range t.sent {
 		backoff := rto
@@ -408,7 +438,7 @@ func (t *transport) advance(now time.Time) error {
 	if err := t.flush(now); err != nil {
 		return err
 	}
-	t.stats.QueueDepth = len(t.controlSent) + len(t.edgeSent) + t.videoFrames
+	t.stats.QueueDepth = len(t.controlSent) + len(t.edgeSent) + len(t.kmEdgeSent) + t.videoFrames
 	if t.stats.QueueDepth == 0 {
 		for _, waiter := range t.drains {
 			waiter <- nil
@@ -475,6 +505,15 @@ func (t *transport) nextOutbound(now time.Time) *outbound {
 			t.nextSnapshot = nil
 			t.lastSnapshot, t.snapshotSentAt = snapshot, now
 			return &outbound{kind: packetSnapshot, payload: snapshotBytes(snapshot)}
+		}
+		return nil
+	}
+	if t.nextKM != nil && now.Sub(t.kmSentAt) >= 8*time.Millisecond {
+		if t.maySend(kmStateLen) {
+			state := *t.nextKM
+			t.nextKM = nil
+			t.lastKM, t.kmSentAt = state, now
+			return &outbound{kind: packetKMState, payload: kmStateBytes(state)}
 		}
 		return nil
 	}

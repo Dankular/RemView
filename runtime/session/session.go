@@ -34,6 +34,7 @@ const (
 	CapabilityGamepad
 	CapabilityAudio
 	CapabilityNativeGamepad
+	CapabilityKeyboardMouse
 )
 
 var (
@@ -55,7 +56,7 @@ func (o *Options) setDefaults() error {
 	if o.Role != Host && o.Role != Viewer {
 		return errors.New("session role must be host or viewer")
 	}
-	if o.Capabilities&^(CapabilityVideo|CapabilityGamepad|CapabilityNativeGamepad) != 0 {
+	if o.Capabilities&^(CapabilityVideo|CapabilityGamepad|CapabilityNativeGamepad|CapabilityKeyboardMouse) != 0 {
 		return errors.New("unsupported local capabilities")
 	}
 	if o.MaxWidth == 0 {
@@ -123,6 +124,8 @@ const (
 	EventRequestIDR
 	EventNeutral
 	EventNativeGamepad
+	EventKMState
+	EventKMEdge
 	EventClosed
 )
 
@@ -133,6 +136,9 @@ type Event struct {
 	Frame        Frame
 	Snapshot     Snapshot
 	Edge         Edge
+	KM           KMState
+	KMDelta      KMDelta
+	KMEdge       KMEdge
 	Generation   uint32
 	Accepted     bool
 	Data         []byte
@@ -200,6 +206,14 @@ func (s *Session) SendSnapshot(snapshot Snapshot) error {
 
 func (s *Session) SendEdge(edge Edge) error {
 	return s.enqueue(Event{Kind: EventEdge, Edge: edge})
+}
+
+func (s *Session) SendKMState(state KMState) error {
+	return s.enqueue(Event{Kind: EventKMState, KM: state})
+}
+
+func (s *Session) SendKMEdge(edge KMEdge) error {
+	return s.enqueue(Event{Kind: EventKMEdge, KMEdge: edge})
 }
 
 func (s *Session) RequestIDR(generation uint32) error {

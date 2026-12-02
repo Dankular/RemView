@@ -115,14 +115,24 @@ func (t *transport) receiveEdge(data []byte, now time.Time) error {
 }
 
 func (t *transport) ensureInput(now time.Time) {
-	if !t.has(CapabilityGamepad) || t.inputSuspended {
+	if !t.hasInput() || t.inputSuspended {
 		return
 	}
 	if t.options.Role == Host && now.Sub(t.lastInput) >= inputLifetime {
 		t.neutralize()
 		return
 	}
-	if t.options.Role == Viewer && t.nextSnapshot == nil && now.Sub(t.snapshotSentAt) >= 95*time.Millisecond {
+	if t.options.Role == Viewer && t.has(CapabilityKeyboardMouse) && t.nextKM == nil && t.lastKM.Number != 0 &&
+		now.Sub(t.kmSentAt) >= 95*time.Millisecond {
+		if t.lastKM.Number >= counterLimit {
+			t.neutralize()
+			return
+		}
+		next := t.lastKM
+		next.Number++
+		t.nextKM = &next
+	}
+	if t.options.Role == Viewer && t.has(CapabilityGamepad) && t.nextSnapshot == nil && now.Sub(t.snapshotSentAt) >= 95*time.Millisecond {
 		if t.lastSnapshot.Number >= counterLimit {
 			t.neutralize()
 			return
@@ -134,11 +144,12 @@ func (t *transport) ensureInput(now time.Time) {
 }
 
 func (t *transport) neutralize() {
-	if t.inputSuspended || !t.ready || t.capabilities&(CapabilityGamepad|CapabilityNativeGamepad) == 0 {
+	if t.inputSuspended || !t.ready || t.capabilities&(CapabilityGamepad|CapabilityNativeGamepad|CapabilityKeyboardMouse) == 0 {
 		return
 	}
 	t.inputSuspended = true
-	t.nextSnapshot = nil
+	t.nextSnapshot, t.nextKM = nil, nil
 	t.buttons = 0
+	t.kmHeld = KMState{}
 	t.session.events <- Event{Kind: EventNeutral}
 }

@@ -85,7 +85,7 @@ func (t *transport) receiveControl(message []byte, now time.Time) error {
 			MaxFPS: wireOrder.Uint16(data[4:]), Capabilities: wireOrder.Uint16(data[6:]),
 		}
 		if t.peer.MaxWidth == 0 || t.peer.MaxHeight == 0 || t.peer.MaxFPS == 0 ||
-			t.peer.Capabilities&^(CapabilityVideo|CapabilityGamepad|CapabilityAudio|CapabilityNativeGamepad) != 0 {
+			t.peer.Capabilities&^(CapabilityVideo|CapabilityGamepad|CapabilityAudio|CapabilityNativeGamepad|CapabilityKeyboardMouse) != 0 {
 			return errProtocol
 		}
 		t.capabilities = t.peer.Capabilities & t.options.Capabilities
@@ -93,6 +93,9 @@ func (t *transport) receiveControl(message []byte, now time.Time) error {
 		t.lastInput = now
 		if t.options.Role == Viewer && t.capabilities&CapabilityGamepad != 0 {
 			t.nextSnapshot = &Snapshot{Number: 1}
+		}
+		if t.options.Role == Viewer && t.capabilities&CapabilityKeyboardMouse != 0 {
+			t.nextKM = &KMState{Number: 1}
 		}
 		if !t.session.emit(Event{Kind: EventReady, Capabilities: t.capabilities}) {
 			return ErrBackpressure

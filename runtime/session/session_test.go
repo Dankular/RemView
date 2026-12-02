@@ -253,7 +253,7 @@ func pairedSessions(t *testing.T, drop func(bool, []byte) bool) (*Session, *Sess
 	}
 	hostCh := make(chan *Session, 1)
 	hostErr := make(chan error, 1)
-	options := Options{Role: Host, Capabilities: CapabilityVideo | CapabilityGamepad | CapabilityNativeGamepad}
+	options := Options{Role: Host, Capabilities: CapabilityVideo | CapabilityGamepad | CapabilityNativeGamepad | CapabilityKeyboardMouse}
 	go func() {
 		host, err := Open(ctx, hostSocket, viewerAddr, hostIdentity, viewerIdentity.Fingerprint(), options)
 		hostErr <- err

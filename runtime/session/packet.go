@@ -26,6 +26,8 @@ const (
 	packetEdge
 	packetAudio
 	packetKeepalive
+	packetKMState
+	packetKMEdge
 )
 
 const (
@@ -55,7 +57,7 @@ type packet struct {
 
 func parsePacket(wire []byte, sent uint32) (packet, error) {
 	if len(wire) < headerBytes || len(wire) > maxRecord || wireOrder.Uint16(wire) != 0x5256 ||
-		wire[2] != 1 || wire[3] > packetKeepalive || wire[4]&^1 != 0 || wire[5] != 0 ||
+		wire[2] != 1 || wire[3] > packetKMEdge || wire[4]&^1 != 0 || wire[5] != 0 ||
 		wireOrder.Uint16(wire[26:]) != 0 || len(wire)-headerBytes != int(wireOrder.Uint16(wire[6:])) {
 		return packet{}, errProtocol
 	}
