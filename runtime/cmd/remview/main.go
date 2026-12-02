@@ -122,7 +122,7 @@ func parseConfig(command string, args []string) (config, error) {
 		cfg.role = session.Viewer
 		fs.StringVar(&cfg.output, "output", "", "new file to receive Annex B HEVC")
 		fs.StringVar(&cfg.player, "player", "", "path to an FFplay-compatible diagnostic display")
-		fs.StringVar(&cfg.nativePlayer, "native-player", "", "path to the native Intel D3D11 remview-player executable")
+		fs.StringVar(&cfg.nativePlayer, "native-player", "", "path to the native D3D11 remview-player executable (Intel oneVPL or NVIDIA NVDEC)")
 		fs.BoolVar(&cfg.noSharpen, "no-sharpen", false, "disable adaptive display sharpening in the native viewer")
 		fs.StringVar(&cfg.hwaccel, "hwaccel", "", "optional FFplay hardware decoder argument")
 		fs.StringVar(&cfg.padPath, "hidraw", "", "Linux viewer wired controller hidraw device")

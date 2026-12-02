@@ -7,7 +7,7 @@ RemoteView is a Windows project for low-latency game and desktop streaming with 
 | Component | Role |
 | --- | --- |
 | Virtual display | VirtualDrivers’ Virtual Display Driver provides the Windows virtual monitor, display modes, and IddCx frame loop. Its source is included here as the display component. [Upstream VDD](https://github.com/VirtualDrivers/Virtual-Display-Driver) |
-| Video | The Windows capture tool selects a DXGI output and configures an Intel oneVPL hardware HEVC 4:4:4 encoder. [Capture build and qualification](native/video/README.md) |
+| Video | The Windows capture tool selects a DXGI output and configures a hardware HEVC 4:4:4 encoder: Intel oneVPL or NVIDIA NVENC, chosen from the capture adapter. [Capture build and qualification](native/video/README.md) |
 | Network | The host and viewer support pinned DTLS 1.2 over direct UDP or ICE, with WSS pairing, local STUN/TURN coverage, and a BUD-inspired transport. [Runtime](runtime/README.md) |
 | Input | The Linux bridge forwards raw HID reports and feedback through UHID, with an Xbox-style evdev/uinput fallback. Windows-host virtual USB support is in design. [Native USB design](docs/specs/native-usb-controllers.md) |
 

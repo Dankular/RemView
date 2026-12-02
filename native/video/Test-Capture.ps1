@@ -9,8 +9,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ffprobe = (Get-Command ffprobe -CommandType Application).Source
-$ffmpeg = (Get-Command ffmpeg -CommandType Application).Source
+$ffprobe = (Get-Command ffprobe -CommandType Application | Select-Object -First 1).Source
+$ffmpeg = (Get-Command ffmpeg -CommandType Application | Select-Object -First 1).Source
 
 $start = New-Object System.Diagnostics.ProcessStartInfo
 $start.FileName = (Resolve-Path -LiteralPath $CaptureExe).Path

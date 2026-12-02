@@ -1,3 +1,5 @@
+#include "nvdec_player.h"
+#include "player_common.h"
 #include "presenter.h"
 #include "vpl_module.h"
 #include <vpl/mfxdispatcher.h>
@@ -36,19 +38,6 @@ struct Api {
     ENTRY(MFXClose);
 #undef ENTRY
 };
-
-bool readAccessUnit(std::vector<mfxU8>& bytes) {
-    std::array<unsigned char, 4> header{};
-    const size_t n = std::fread(header.data(), 1, header.size(), stdin);
-    if (!n && std::feof(stdin)) return false;
-    if (n != header.size()) throw std::runtime_error("Incomplete viewer access unit header");
-    const size_t length = (uint32_t(header[0]) << 24) | (uint32_t(header[1]) << 16) |
-                          (uint32_t(header[2]) << 8) | header[3];
-    if (!length || length > 4 * 1024 * 1024) throw std::runtime_error("Invalid viewer access unit length");
-    bytes.resize(length);
-    if (std::fread(bytes.data(), 1, length, stdin) != length) throw std::runtime_error("Incomplete viewer access unit");
-    return true;
-}
 
 struct Release {
         void operator()(mfxFrameSurface1* surface) const { surface->FrameInterface->Release(surface); }
@@ -158,7 +147,8 @@ public:
         if (session_) api_.MFXClose(session_);
         if (loader_) api_.MFXUnload(loader_);
     }
-    void run(bool sharpen) {
+    // Opens the Intel hardware decode session. Throws when no Intel hardware HEVC decoder is available.
+    void open() {
         loader_ = api_.MFXLoad();
         if (!loader_) throw std::runtime_error("Cannot load oneVPL runtime");
         filter("mfxImplDescription.Impl", MFX_IMPL_TYPE_HARDWARE);
@@ -166,14 +156,11 @@ public:
         filter("mfxImplDescription.AccelerationMode", MFX_ACCEL_MODE_VIA_D3D11);
         filter("mfxImplDescription.mfxDecoderDescription.decoder.CodecID", MFX_CODEC_HEVC);
         checkMfx(api_.MFXCreateSession(loader_, 0, &session_), "Create Intel hardware decoder");
+    }
+    void run(bool sharpen) {
         std::vector<mfxU8> bytes;
         while (readAccessUnit(bytes)) {
-            // The host places its fixed-format quality hint at the end of recovery IDRs.
-            static constexpr std::array<uint8_t, 24> prefix{
-                0,0,0,1,80,1,5,17,0x87,0x53,0xfb,0x31,0xd9,0x43,0x4c,0x68,
-                0x9f,0x85,0x56,0x17,0x72,0x93,0xf7,0xe1};
-            if (sharpen && bytes.size() >= 26 && std::equal(prefix.begin(), prefix.end(), bytes.end() - 26) &&
-                bytes[bytes.size()-2] <= 25 && bytes.back() == 0x80) detail_ = bytes[bytes.size()-2];
+            if (const int hint = sharpenHint(bytes); sharpen && hint >= 0) detail_ = static_cast<unsigned>(hint);
             mfxBitstream bs{};
             bs.Data = bytes.data();
             bs.DataLength = bs.MaxLength = static_cast<mfxU32>(bytes.size());
@@ -267,12 +254,41 @@ private:
 }
 
 int wmain(int argc, wchar_t** argv) try {
-    const bool sharpen = argc == 1;
-    if (!sharpen && (argc != 2 || std::wcscmp(argv[1], L"--no-sharpen")))
-        throw std::runtime_error("Usage: remview-player [--no-sharpen]");
+    bool sharpen = true;
+    enum class Backend { Auto, Intel, Nvdec } backend = Backend::Auto;
+    for (int i = 1; i < argc; ++i) {
+        if (!std::wcscmp(argv[i], L"--no-sharpen")) sharpen = false;
+        else if (!std::wcscmp(argv[i], L"--decoder") && i + 1 < argc) {
+            ++i;
+            if (!std::wcscmp(argv[i], L"auto")) backend = Backend::Auto;
+            else if (!std::wcscmp(argv[i], L"intel")) backend = Backend::Intel;
+            else if (!std::wcscmp(argv[i], L"nvdec")) backend = Backend::Nvdec;
+            else throw std::runtime_error("Unknown decoder; use auto, intel, or nvdec");
+        } else throw std::runtime_error("Usage: remview-player [--no-sharpen] [--decoder auto|intel|nvdec]");
+    }
     if (_setmode(_fileno(stdin), _O_BINARY) == -1) throw std::runtime_error("Cannot open binary viewer input");
-    remview::Playback playback;
-    playback.run(sharpen);
+    if (backend != Backend::Nvdec) {
+        // Intel hardware is the default when present. Opening the session reads nothing from stdin, so a
+        // failed open in auto mode can fall through to NVDEC.
+        // Only construction (which loads the dispatcher) and open() may fall back. Once run() starts, stdin is
+        // being consumed and an error there must surface instead of restarting on another decoder.
+        std::unique_ptr<remview::Playback> playback;
+        try {
+            playback = std::make_unique<remview::Playback>();
+            playback->open();
+        } catch (const std::exception& error) {
+            if (backend == Backend::Intel || !remview::nvidiaAdapterPresent()) throw;
+            std::fprintf(stderr, "Intel decoder unavailable (%s); trying NVDEC\n", error.what());
+            playback.reset();
+        }
+        if (playback) {
+            std::fputs("Decoder: Intel oneVPL\n", stderr);
+            playback->run(sharpen);
+            return 0;
+        }
+    }
+    std::fputs("Decoder: NVIDIA NVDEC\n", stderr);
+    remview::runNvdecPlayer(sharpen);
     return 0;
 } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());

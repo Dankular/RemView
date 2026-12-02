@@ -1,5 +1,5 @@
 #include "dxgi_capture.h"
-#include "vpl_encoder.h"
+#include "encoder.h"
 #include "wire.h"
 
 #include <algorithm>
@@ -243,7 +243,7 @@ int capture(const Monitor& monitor, const Options& configured) {
     if (!QueryPerformanceFrequency(&frequency) || frequency.QuadPart < 1) throw std::runtime_error("QPC is unavailable");
     AccessUnitWriter output;
     ControlPipe controls;
-    std::unique_ptr<VplEncoder> encoder;
+    std::unique_ptr<Encoder> encoder;
     auto lastOutput = Clock::now();
     // Nominal capture interval tracks DXGI's QPC clock. Half a millisecond of tolerance handles compositor jitter.
     const uint64_t ticksPerFrame = static_cast<uint64_t>(frequency.QuadPart) / configured.fps;
@@ -308,7 +308,7 @@ int capture(const Monitor& monitor, const Options& configured) {
             frame.texture->GetDesc(&desc);
             std::fprintf(stderr, "Acquired texture %ux%u DXGI format %u bind flags 0x%x misc flags 0x%x\n",
                          desc.Width, desc.Height, unsigned(desc.Format), desc.BindFlags, desc.MiscFlags);
-            encoder = std::make_unique<VplEncoder>(desktop, desc, configured.fps, bitrate);
+            encoder = createEncoder(desktop, desc, configured.fps, bitrate);
         }
         const uint64_t elapsed = present - firstPresent;
         const auto qpcHz = static_cast<uint64_t>(frequency.QuadPart);

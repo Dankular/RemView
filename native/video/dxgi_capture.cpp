@@ -127,9 +127,11 @@ DxgiCapture::DxgiCapture(const Monitor& monitor) {
                  static_cast<unsigned long>(monitor.sourceAdapter.HighPart), static_cast<unsigned long>(monitor.sourceAdapter.LowPart),
                  static_cast<unsigned long>(monitor.targetAdapter.HighPart), static_cast<unsigned long>(monitor.targetAdapter.LowPart),
                  monitor.targetPath.c_str());
-    if (adapterDescription.VendorId != 0x8086 || (adapterDescription.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
-        throw std::runtime_error("The selected DXGI output requires an Intel hardware adapter for this profile");
+    if ((adapterDescription.VendorId != 0x8086 && adapterDescription.VendorId != 0x10DE) ||
+        (adapterDescription.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+        throw std::runtime_error("The selected DXGI output requires an Intel or NVIDIA hardware adapter for this profile");
     }
+    vendorId = adapterDescription.VendorId;
     adapterLuid = adapterDescription.AdapterLuid;
 
     ComPtr<IDXGIOutput6> output6;

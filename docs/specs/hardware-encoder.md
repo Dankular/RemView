@@ -8,7 +8,7 @@ Parsec documents hardware HEVC 4:4:4 for supported Intel and NVIDIA hosts. Its W
 
 | Property | Qualification profile |
 | --- | --- |
-| Initial hardware | Intel Arc 130V with hardware D3D11 oneVPL. NVIDIA is a later backend. |
+| Initial hardware | Intel Arc 130V with hardware D3D11 oneVPL. NVIDIA GeForce through NVENC is implemented as a second encoder backend and is verified for bitstream format and colorimetry on an RTX 4060. |
 | Codec | HEVC with 4:4:4 capability on both the encoder and decoder. The bitstream uses the backend’s valid HEVC 4:4:4 profile. |
 | Sample precision | 8 bits per Y, Cb, and Cr component for the first SDR profile. 10-bit SDR and HDR require separate negotiation and proof. |
 | Colorimetry | Signal BT.709 primaries, transfer, and matrix for SDR with limited-range YCbCr output. Convert RGB into that representation once. Preserve per-component chroma at every pixel. |

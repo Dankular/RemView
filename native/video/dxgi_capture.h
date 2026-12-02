@@ -54,6 +54,7 @@ public:
     ComPtr<IDXGIOutputDuplication> duplication;
     DXGI_OUTDUPL_DESC description{};
     LUID adapterLuid{};
+    UINT vendorId = 0; // PCI vendor of the adapter that owns the duplicated output.
     DXGI_COLOR_SPACE_TYPE colorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
 };
 }
