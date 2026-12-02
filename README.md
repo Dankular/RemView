@@ -8,12 +8,15 @@ RemoteView is a Windows project for low-latency game and desktop streaming with 
 | --- | --- |
 | Virtual display | VirtualDrivers’ Virtual Display Driver provides the Windows virtual monitor, display modes, and IddCx frame loop. Its source is included here as the display component. [Upstream VDD](https://github.com/VirtualDrivers/Virtual-Display-Driver) |
 | Video | The Windows capture tool selects a DXGI output and configures a hardware HEVC 4:4:4 encoder: Intel oneVPL or NVIDIA NVENC, chosen from the capture adapter. [Capture build and qualification](native/video/README.md) |
+| Playback | The native Windows player decodes with oneVPL on Intel or NVDEC on NVIDIA and presents through a low-latency flip-model swap chain. `--decoder auto` tries Intel first and falls back to NVDEC. [Player decoders](native/video/README.md#player-decoders) |
 | Network | The host and viewer support pinned DTLS 1.2 over direct UDP or ICE, with WSS pairing, local STUN/TURN coverage, and a BUD-inspired transport. [Runtime](runtime/README.md) |
 | Input | The Linux bridge forwards raw HID reports and feedback through UHID, with an Xbox-style evdev/uinput fallback. Windows-host virtual USB support is in design. [Native USB design](docs/specs/native-usb-controllers.md) |
 
 ## Current milestone
 
 Windows x64 CI builds the upstream display-driver baseline and runs five portable frame-state tests. The Intel Arc probe has verified oneVPL 2.17 and a D3D11 H.264 session. We are qualifying the GPU surface handoff and a **1080p120 HEVC 4:4:4** profile, starting with 1080p60 and a **0.5 ms p95** active capture-loop target. [Intel Arc results](tools/direct-encode/results.md)
+
+NVIDIA is supported end to end on GeForce hardware with HEVC 4:4:4 (Pascal or later): NVENC on the capture side and NVDEC in the player. On an RTX 4060 at 3440×1440 the stream passes the repo's `Test-Capture.ps1` checks, NVDEC output matches software decode within one level, one-pixel chroma alternation survives with 97–100% of pixels on the correct colour, and a 600-frame encrypted loopback decoded and presented every delivered picture. The Intel path was not re-run there. [NVIDIA results](tools/direct-encode/results.md#nvidia-nvenc-and-nvdec-qualification)
 
 The runtime has carried a lossless software-generated 1080p60 4:4:4 fixture through its complete WSS, ICE, and DTLS path. The decoded pixels matched the input. The Windows hardware stream and end-to-end latency remain qualification targets.
 
