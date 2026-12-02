@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -24,6 +25,7 @@ type Config struct {
 	Registry   *Registry
 	TURNSecret string   // shared with the relay; empty disables /v1/ice
 	TURNURLs   []string // e.g. turn:195.154.119.136:3478?transport=udp
+	Audit      io.Writer // JSON lines: enrollments, denied and viewer connection requests; nil disables
 }
 
 // Hub serves the node API over TLS.
@@ -43,6 +45,17 @@ type pair struct {
 
 func New(cfg Config) *Hub {
 	return &Hub{cfg: cfg, seen: map[string]time.Time{}, pairs: map[string]pair{}, attempts: map[string][]time.Time{}}
+}
+
+// audit appends one JSON line describing a security-relevant event.
+func (h *Hub) audit(event, node, peer, remote string) {
+	if h.cfg.Audit == nil {
+		return
+	}
+	line, _ := json.Marshal(map[string]string{"time": time.Now().UTC().Format(time.RFC3339), "event": event, "node": node, "peer": peer, "remote": remote})
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.cfg.Audit.Write(append(line, '\n'))
 }
 
 func (h *Hub) Handler() http.Handler {
@@ -105,9 +118,11 @@ func (h *Hub) enroll(w http.ResponseWriter, r *http.Request) {
 	}
 	id, token, err := h.cfg.Registry.Redeem(strings.ToUpper(req.Code))
 	if err != nil {
+		h.audit("enroll_failed", "", "", r.RemoteAddr)
 		http.Error(w, "invalid or expired code", http.StatusForbidden)
 		return
 	}
+	h.audit("enrolled", id, "", r.RemoteAddr)
 	writeJSON(w, map[string]string{"id": id, "token": token})
 }
 
@@ -183,6 +198,7 @@ func (h *Hub) signaling(w http.ResponseWriter, r *http.Request) {
 	asHost := h.cfg.Registry.Allowed(self.ID, peerID)
 	asViewer := h.cfg.Registry.Allowed(peerID, self.ID)
 	if asHost == asViewer { // neither, or ambiguous
+		h.audit("signaling_denied", self.ID, peerID, r.RemoteAddr)
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -210,5 +226,8 @@ func (h *Hub) signaling(w http.ResponseWriter, r *http.Request) {
 		h.seen[self.ID] = time.Now()
 	}
 	h.mu.Unlock()
+	if asViewer {
+		h.audit("viewer_connect", self.ID, peerID, r.RemoteAddr)
+	}
 	p.handler.ServeHTTP(w, r)
 }

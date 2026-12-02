@@ -38,7 +38,7 @@ KM edge: `u32 edge_no` (from 1, contiguous), `u8 kind` (0 key, 1 button), `u8 co
 
 ## Host
 
-`remview node host --km` waits for approved controllers, opens the driver, and applies events with `kminput.Sink`. It must run elevated in the signed-in user's session: the driver accepts only SYSTEM and Administrators, and desktop capture needs the interactive session, so a SYSTEM service cannot do both. `scripts/install-host-node.ps1` registers it as a highest-privilege logon task.
+`remview node host --km` waits for approved controllers, opens the driver, and applies events with `kminput.Sink`. It must run elevated in the signed-in user's session: the driver accepts only SYSTEM and Administrators, and desktop capture needs the interactive session, so a SYSTEM service cannot do both. `scripts/install-host-node.ps1` registers it as a highest-privilege logon task (verified: registers with RunLevel Highest, starts on demand, removes cleanly). The task reads the node file from the default per-user path, so enroll as that user first; `$env:REMVIEW_NODE` is not carried into the task.
 
 ## Verified (2026-12-02, one PC, hub on sw01)
 
@@ -48,7 +48,9 @@ Enrolled by pairing code, listed online, paired through the hub, 266 video frame
 
 - Control requires an approved pair in the hub; the hub refuses everything else.
 - Release-all on close, on the 250 ms input timeout, and when the viewer releases the grab.
-- Not built yet: a host-side indicator and kill hotkey, a per-session consent prompt, and an audit log. They need a host UI and a hub hook and are the next items.
+- Host indicator and kill: when a controller attaches, the host beeps, prints `REMOTE CONTROL ACTIVE`, and registers Ctrl+Alt+Shift+F11, which releases all input and closes the session (verified: chord injected on the host ended a live session mid-hold).
+- Audit: the hub logs enrollments, denied requests and viewer connects ([node registry](node-registry.md#audit-log)).
+- Not built: an interactive per-session consent prompt. Approval is the hub's controller list, so consent is granted ahead of time by whoever administers the host.
 - Not verified: games that reject virtual HID devices, UAC and the secure desktop, absolute pointer, hosts other than the development PC.
 
 ## Driver signing

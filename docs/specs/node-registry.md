@@ -47,6 +47,10 @@ State lives in the data directory: `hub.json` (nodes and codes), `cert.pem` and 
 - Operator UI: the CLI. A web UI is not planned.
 - Host and viewer roles are separate per pair; one machine can be both toward different peers.
 
+## Audit log
+
+`audit.log` in the data directory (mode 600) records JSON lines for `enrolled`, `enroll_failed`, `signaling_denied` and `viewer_connect` with time, node, peer and remote address. Covered by `TestAuditLog`. It records connection requests, not session durations.
+
 ## Not yet built
 
-Audit log of connect requests and session starts (the signaling exchange has no hook yet); per-session consent prompt on the host; token rotation. Tracked in [remote input](remote-input.md#safety).
+Token rotation, audit log rotation, and session end records. Per-session consent is tracked in [remote input](remote-input.md#safety).

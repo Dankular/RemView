@@ -247,3 +247,37 @@ func TestRegistryApprovalAndRevoke(t *testing.T) {
 		t.Fatal("bad token accepted")
 	}
 }
+
+func TestAuditLog(t *testing.T) {
+	reg, err := OpenRegistry(filepath.Join(t.TempDir(), "hub.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	srv := httptest.NewTLSServer(New(Config{Registry: reg, Audit: &log}).Handler())
+	defer srv.Close()
+	hostCode, _ := reg.NewCode("pc-host", "Host", true, []string{"pc-view"})
+	otherCode, _ := reg.NewCode("pc-other", "Other", false, nil)
+	enroll(t, srv, hostCode)
+	otherID, otherTok := enroll(t, srv, otherCode)
+	body, _ := json.Marshal(map[string]string{"code": "AAAAAAAA"})
+	resp, _ := srv.Client().Post(srv.URL+"/v1/enroll", "application/json", bytes.NewReader(body))
+	resp.Body.Close()
+	req, _ := http.NewRequest("GET", srv.URL+"/v1/signaling", nil)
+	req.Header.Set("X-RemView-Device", otherID)
+	req.Header.Set("Authorization", "Bearer "+otherTok)
+	req.Header.Set("X-RemView-Peer", "pc-host")
+	resp, err = srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	for _, want := range []string{`"event":"enrolled"`, `"event":"enroll_failed"`, `"event":"signaling_denied"`, `"node":"pc-other"`} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("audit log lacks %s:\n%s", want, log.String())
+		}
+	}
+}

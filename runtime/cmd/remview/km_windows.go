@@ -16,9 +16,25 @@ func newKMHook(role session.Role, selftest bool) (kmHook, func(), error) {
 			return nil, nil, err
 		}
 		sink := kminput.NewSink(driver)
-		return func(_ context.Context, _ *session.Session, ev session.Event) error {
+		attached := false
+		killCtx, stopKill := context.WithCancel(context.Background())
+		return func(_ context.Context, peer *session.Session, ev session.Event) error {
+				if !attached && ev.Kind == session.EventReady && ev.Capabilities&session.CapabilityKeyboardMouse != 0 {
+					attached = true
+					kminput.Beep()
+					fmt.Fprintln(os.Stderr, "REMOTE CONTROL ACTIVE: a viewer can use this keyboard and mouse; press Ctrl+Alt+Shift+F11 to end it")
+					err := kminput.KillHotkey(killCtx, func() {
+						fmt.Fprintln(os.Stderr, "remote control ended from this machine")
+						_ = sink.ReleaseAll()
+						_ = peer.Close()
+					})
+					if err != nil {
+						fmt.Fprintln(os.Stderr, "kill hotkey unavailable:", err)
+					}
+				}
 				return sink.Handle(ev)
 			}, func() {
+				stopKill()
 				_ = sink.ReleaseAll()
 				_ = driver.Close()
 			}, nil

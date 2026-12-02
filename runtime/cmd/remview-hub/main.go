@@ -152,6 +152,12 @@ func serve(args []string) error {
 		return err
 	}
 	cfg := hub.Config{Registry: reg}
+	auditFile, err := os.OpenFile(filepath.Join(*data, "audit.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer auditFile.Close()
+	cfg.Audit = auditFile
 	if *turnListen != "" {
 		secret, err := loadOrCreateSecret(filepath.Join(*data, "turn.secret"))
 		if err != nil {
