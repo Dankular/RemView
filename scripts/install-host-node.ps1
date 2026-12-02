@@ -12,6 +12,7 @@ param(
     [string]$Capture,
     [string]$Monitor,
     [string]$Transport = 'auto',
+    [string]$NodeFile,   # optional node.json; default is the per-user RemView config path
     [switch]$Remove
 )
 $ErrorActionPreference = 'Stop'
@@ -23,7 +24,12 @@ if ($Remove) {
 if (-not $Remview -or -not $Capture -or -not $Monitor) { throw 'supply -Remview, -Capture and -Monitor' }
 foreach ($p in $Remview, $Capture) { if (-not (Test-Path $p)) { throw "missing $p" } }
 $args = "node host --km --capture `"$Capture`" --monitor `"$Monitor`" --transport $Transport"
-$action = New-ScheduledTaskAction -Execute $Remview -Argument $args
+if ($NodeFile) {
+    # scheduled tasks carry no environment, so set REMVIEW_NODE through cmd
+    $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c set `"REMVIEW_NODE=$NodeFile`"&& `"$Remview`" $args"
+} else {
+    $action = New-ScheduledTaskAction -Execute $Remview -Argument $args
+}
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `

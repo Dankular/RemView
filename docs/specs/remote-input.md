@@ -38,11 +38,11 @@ KM edge: `u32 edge_no` (from 1, contiguous), `u8 kind` (0 key, 1 button), `u8 co
 
 ## Host
 
-`remview node host --km` waits for approved controllers, opens the driver, and applies events with `kminput.Sink`. It must run elevated in the signed-in user's session: the driver accepts only SYSTEM and Administrators, and desktop capture needs the interactive session, so a SYSTEM service cannot do both. `scripts/install-host-node.ps1` registers it as a highest-privilege logon task (verified: registers with RunLevel Highest, starts on demand, removes cleanly). The task reads the node file from the default per-user path, so enroll as that user first; `$env:REMVIEW_NODE` is not carried into the task.
+`remview node host --km` waits for approved controllers, opens the driver, and applies events with `kminput.Sink`. It must run elevated in the signed-in user's session: the driver accepts only SYSTEM and Administrators, and desktop capture needs the interactive session, so a SYSTEM service cannot do both. `scripts/install-host-node.ps1` registers it as a highest-privilege logon task (verified: it registers with RunLevel Highest, `Start-ScheduledTask` launches the process, and removal is clean; the launched host then exited because no node file existed at the default path). `-NodeFile` points the task at a specific `node.json` via `cmd /c set REMVIEW_NODE=...`; that option, and a task that reaches online and serves a session, are **not yet verified**: the check would leave a persistent elevated logon task on the machine, so it needs the owner to run it.
 
 ## Verified (2026-12-02, one PC, hub on sw01)
 
-Enrolled by pairing code, listed online, paired through the hub, 266 video frames and 72 input events delivered. A real cursor moved, A and left shift stayed down for the 3 s hold, the left click registered, and everything was released at the end. Killing the viewer process mid-hold released the key on the host in 187 ms (spec: 250 ms).
+Enrolled by pairing code, listed online, paired through the hub, 266 video frames and 72 input events delivered. A real cursor moved, A and left shift stayed down for the 3 s hold, the left click registered, and everything was released at the end. Live capture was also verified: the real `remview-capture.exe` (NVENC HEVC 4:4:4 on the RTX 4060, 3440x1440) ran as the elevated host with input, delivered 113 access units through the hub to the viewer (`--width 3440 --height 1440` must match the monitor), and ffprobe decodes the output as hevc 3440x1440 yuv444p. The hub audit log on sw01 recorded each `viewer_connect`. Killing the viewer process mid-hold released the key on the host in 187 ms (spec: 250 ms).
 
 ## Safety
 

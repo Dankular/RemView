@@ -1,0 +1,11 @@
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/Experimental.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/Nightly.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/Continuous.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/NightlyMemoryCheck.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/remview_hevc_wire.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/remview_hevc_wire_test.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/remview-capture.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/remview-player.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/RUN_TESTS.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/ALL_BUILD.dir
+D:/Dev Proj/RemView/out/native-video/CMakeFiles/ZERO_CHECK.dir
