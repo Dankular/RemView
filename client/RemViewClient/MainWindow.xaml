@@ -1,0 +1,123 @@
+<Window x:Class="RemViewClient.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RemView" Width="860" Height="560" MinWidth="720" MinHeight="460"
+        Background="{StaticResource Bg}" WindowStartupLocation="CenterScreen">
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+      <TextBlock Text="RemView" FontSize="22" FontWeight="SemiBold" DockPanel.Dock="Left"/>
+      <TextBlock x:Name="Who" Foreground="{StaticResource Dim}" VerticalAlignment="Bottom" Margin="14,0,0,3"/>
+    </DockPanel>
+
+    <!-- Enrollment -->
+    <Border x:Name="EnrollPanel" Grid.Row="1" Background="{StaticResource Panel}" CornerRadius="8" Padding="22" Visibility="Collapsed"
+            VerticalAlignment="Top" MaxWidth="560" HorizontalAlignment="Left">
+      <StackPanel>
+        <TextBlock Text="Enroll this PC" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <TextBlock Foreground="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,0,0,14"
+                   Text="Ask the hub owner for a pairing code (remview-hub node code). It works once and expires after ten minutes."/>
+        <TextBlock Text="Hub address" Foreground="{StaticResource Dim}"/>
+        <TextBox x:Name="HubBox" Text="https://195.154.119.136" Margin="0,3,0,10"/>
+        <TextBlock Text="Hub certificate fingerprint (SHA-256)" Foreground="{StaticResource Dim}"/>
+        <TextBox x:Name="PinBox" Text="4dc6fdc681ecc0fd0e59ccdbf4c7d2b62df220bbe42aad16ec6b91073eb4ef9f" Margin="0,3,0,10" FontFamily="Consolas"/>
+        <TextBlock Text="Pairing code" Foreground="{StaticResource Dim}"/>
+        <TextBox x:Name="CodeBox" MaxLength="8" Margin="0,3,0,14" FontFamily="Consolas" FontSize="16" CharacterCasing="Upper"/>
+        <StackPanel Orientation="Horizontal">
+          <Button x:Name="EnrollBtn" Content="Enroll" Click="Enroll_Click"/>
+          <TextBlock x:Name="EnrollMsg" Margin="14,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="360"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Hosts -->
+    <Grid x:Name="HostsPanel" Grid.Row="1" Visibility="Collapsed">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="18"/>
+        <ColumnDefinition Width="300"/>
+      </Grid.ColumnDefinitions>
+
+      <Border Background="{StaticResource Panel}" CornerRadius="8" Padding="4">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <DockPanel Margin="12,10,12,6">
+            <TextBlock Text="Machines you can control" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Refreshed" Foreground="{StaticResource Dim}" HorizontalAlignment="Right" FontSize="12"/>
+          </DockPanel>
+          <ListBox x:Name="HostList" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                   HorizontalContentAlignment="Stretch" MouseDoubleClick="HostList_DoubleClick" SelectionChanged="HostList_Selection">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="8,8">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <Ellipse Width="10" Height="10" VerticalAlignment="Center">
+                    <Ellipse.Style>
+                      <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="#555B65"/>
+                        <Style.Triggers><DataTrigger Binding="{Binding Online}" Value="True"><Setter Property="Fill" Value="#3DD68C"/></DataTrigger></Style.Triggers>
+                      </Style>
+                    </Ellipse.Style>
+                  </Ellipse>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" FontSize="15"/>
+                    <TextBlock Text="{Binding Id}" Foreground="{StaticResource Dim}" FontSize="11" FontFamily="Consolas"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Foreground" Value="{StaticResource Fg}"/>
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                      <Border x:Name="bd" CornerRadius="5" Background="Transparent"><ContentPresenter/></Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="#262A31"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="bd" Property="Background" Value="#2B3A52"/></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <Border Grid.Column="2" Background="{StaticResource Panel}" CornerRadius="8" Padding="18">
+        <DockPanel LastChildFill="False">
+          <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="Picked" Text="Select a machine" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="Connection" Foreground="{StaticResource Dim}" Margin="0,16,0,3"/>
+            <StackPanel x:Name="TransportBox">
+              <RadioButton Tag="auto" IsChecked="True" Content="Automatic (relay if needed)" Foreground="{StaticResource Fg}" Margin="0,2"/>
+              <RadioButton Tag="direct" Content="Direct only" Foreground="{StaticResource Fg}" Margin="0,2"/>
+              <RadioButton Tag="relay" Content="Relay only" Foreground="{StaticResource Fg}" Margin="0,2"/>
+            </StackPanel>
+            <TextBlock Text="Remote screen size" Foreground="{StaticResource Dim}" Margin="0,12,0,3"/>
+            <StackPanel Orientation="Horizontal">
+              <TextBox x:Name="WidthBox" Text="1920" Width="70"/>
+              <TextBlock Text="×" Margin="8,5,8,0" Foreground="{StaticResource Dim}"/>
+              <TextBox x:Name="HeightBox" Text="1080" Width="70"/>
+            </StackPanel>
+            <TextBlock Text="Must match the host's monitor resolution." Foreground="{StaticResource Dim}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            <CheckBox x:Name="KmBox" Content="Control keyboard and mouse" IsChecked="True" Margin="0,14,0,0"/>
+            <TextBlock Text="Ctrl+Alt+Shift+F12 releases the grab." Foreground="{StaticResource Dim}" FontSize="11" Margin="22,2,0,0"/>
+          </StackPanel>
+          <StackPanel DockPanel.Dock="Bottom">
+            <Button x:Name="JoinBtn" Content="Join" Click="Join_Click" IsEnabled="False" FontSize="15" Padding="16,10"/>
+            <Button x:Name="StopBtn" Content="Disconnect" Click="Stop_Click" Visibility="Collapsed" Background="#C2453D" FontSize="15" Padding="16,10"/>
+            <TextBlock x:Name="Status" Foreground="{StaticResource Dim}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

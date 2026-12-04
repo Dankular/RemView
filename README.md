@@ -53,3 +53,7 @@ remview node connect --km                                                       
 ```
 
 `scripts/install-host-node.ps1` runs the host at logon. Designs and open items: [remote input](docs/specs/remote-input.md), [node registry](docs/specs/node-registry.md), [relay](docs/specs/relay.md).
+
+## Client app
+
+`client/` holds a Windows app (WPF, .NET 8) for picking a host and joining it: enroll with a pairing code, see which machines you may control and which are online, press Join. See [client/README.md](client/README.md). Build with `powershell clientuild.ps1`.
