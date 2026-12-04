@@ -54,3 +54,7 @@ State lives in the data directory: `hub.json` (nodes and codes), `cert.pem` and 
 ## Not yet built
 
 Token rotation, audit log rotation, and session end records. Per-session consent is tracked in [remote input](remote-input.md#safety).
+
+## Host liveness during pairing
+
+A host waiting for a viewer keeps a read pending on its signaling socket, so a host that exits is released at once. Before this (found 2026-12-04), a dead host stayed registered until the 60 s pairing timeout: a restarted host was refused as already connected and a viewer was matched with the dead one, failing with "pairing did not complete". Covered by `TestDeadHostIsReleased`; verified live on sw01 by killing a host, restarting it immediately and joining on the first attempt.

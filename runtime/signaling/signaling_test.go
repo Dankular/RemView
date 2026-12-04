@@ -66,3 +66,46 @@ func TestRejectsDuplicateKeys(t *testing.T) {
 		t.Fatal("ambiguous offer was accepted")
 	}
 }
+
+// A host that disappears while waiting must not stay registered: a restarted host has to be able to replace
+// it, and a viewer must never be matched with the dead one.
+func TestDeadHostIsReleased(t *testing.T) {
+	hostToken, viewerToken := strings.Repeat("H", 32), strings.Repeat("V", 32)
+	handler, err := NewServer(ServerConfig{
+		HostDevice: "host", ViewerDevice: "viewer",
+		HostTokenHash: sha256.Sum256([]byte(hostToken)), ViewerTokenHash: sha256.Sum256([]byte(viewerToken)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(handler)
+	defer server.Close()
+	url := strings.Replace(server.URL, "https://", "wss://", 1)
+	ice := func(u string) session.ICECandidates {
+		return session.ICECandidates{Ufrag: u, Password: strings.Repeat("p", 22), Candidates: []string{"1 1 udp 2122260223 192.168.10.2 17600 typ host"}}
+	}
+	hostOpts := ClientOptions{URL: url, Device: "host", Peer: "viewer", Token: hostToken, Role: session.Host,
+		Fingerprint: strings.Repeat("12", 32), Candidates: ice("host"), Capabilities: session.CapabilityVideo, HTTPClient: server.Client()}
+	viewerOpts := ClientOptions{URL: url, Device: "viewer", Peer: "host", Token: viewerToken, Role: session.Viewer,
+		Fingerprint: strings.Repeat("34", 32), Candidates: ice("view"), Capabilities: session.CapabilityVideo, HTTPClient: server.Client()}
+
+	first, kill := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { Exchange(first, hostOpts); close(done) }()
+	time.Sleep(300 * time.Millisecond) // registered and waiting
+	kill()
+	<-done
+	time.Sleep(200 * time.Millisecond)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	host := make(chan error, 1)
+	go func() { _, e := Exchange(ctx, hostOpts); host <- e }()
+	time.Sleep(200 * time.Millisecond)
+	if _, err := Exchange(ctx, viewerOpts); err != nil {
+		t.Fatalf("viewer: %v", err)
+	}
+	if err := <-host; err != nil {
+		t.Fatalf("replacement host: %v", err)
+	}
+}

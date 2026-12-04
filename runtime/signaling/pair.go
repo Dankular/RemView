@@ -158,10 +158,23 @@ func (s *server) hostExchange(ctx context.Context, c *websocket.Conn) error {
 		s.hostReady = make(chan struct{})
 		s.mu.Unlock()
 	}()
+	// Keep a read pending while waiting, so a host that disappears is noticed and released at once instead of
+	// staying registered until the timeout. The only message a host sends next is the answer to an offer.
+	type incoming struct {
+		m   message
+		err error
+	}
+	next := make(chan incoming, 1)
+	go func() { m, err := read(ctx, c); next <- incoming{m, err} }()
 	var request invite
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
+	case in := <-next:
+		if in.err == nil {
+			in.err = errors.New("unexpected message from host")
+		}
+		return in.err
 	case request = <-inbox:
 	}
 	defer close(request.answer)
@@ -172,9 +185,15 @@ func (s *server) hostExchange(ctx context.Context, c *websocket.Conn) error {
 	if err := write(ctx, c, request.offer); err != nil {
 		return err
 	}
-	answer, err := read(ctx, c)
-	if err != nil {
-		return err
+	var answer message
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case in := <-next:
+		if in.err != nil {
+			return in.err
+		}
+		answer = in.m
 	}
 	if err := validate(answer, "answer", s.cfg.ViewerDevice); err != nil || answer.ID != request.offer.ID ||
 		answer.From != "" || answer.Expires != 0 || answer.Fingerprint != ready.Fingerprint ||
