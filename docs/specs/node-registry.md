@@ -38,7 +38,7 @@ A host is online for 75 seconds after its last pairing wait began. The host agen
 
 ## Operation
 
-State lives in the data directory: `hub.json` (nodes and codes), `cert.pem` and `key.pem`, `turn.secret`. Run it as an unprivileged user under systemd with `MemoryMax`. Ports: TCP 8444 (HTTPS), UDP 3478 (STUN/TURN), UDP 49152-49252 (relay allocations). Port 443 is the target once GameBond is decommissioned on sw01; moving needs only `--listen :443`.
+State lives in the data directory: `hub.json` (nodes and codes), `cert.pem` and `key.pem`, `turn.secret`. Run it as an unprivileged user under systemd with `MemoryMax`. Ports: TCP 443 (HTTPS; moved from 8444 on 2026-12-04 after GameBond was stopped on sw01, the unit grants `CAP_NET_BIND_SERVICE`), UDP 3478 (STUN/TURN), UDP 49152-49252 (relay allocations). The GameBond container is stopped, not deleted, with its restart policy set to `no`.
 
 ## Decisions taken (formerly open)
 

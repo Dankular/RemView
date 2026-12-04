@@ -34,7 +34,7 @@ The permission handler refuses peers that are loopback, private, link-local, mul
 
 ## Known limit on the development PC
 
-The development PC runs GameBond with ProxiFyre. From that PC, TCP connections to sw01 on 8444 and UDP to 3478 are reset or dropped (connect succeeds, data does not), while the same checks on sw01 pass. Port 9443 works, so this is the PC's path, not the hub. Validation from that PC used an SSH tunnel to the hub and `--transport direct`; a relay session between nodes on genuinely different networks is still untested. Nodes on ordinary networks are not affected.
+On 2026-12-04 the hub moved to TCP 443 and GameBond was stopped on sw01; 443 answers from the development PC without a tunnel. The note below describes the earlier state. The development PC runs GameBond with ProxiFyre. From that PC, TCP connections to sw01 on 8444 and UDP to 3478 are reset or dropped (connect succeeds, data does not), while the same checks on sw01 pass. Port 9443 works, so this is the PC's path, not the hub. Validation from that PC used an SSH tunnel to the hub and `--transport direct`; a relay session between nodes on genuinely different networks is still untested. Nodes on ordinary networks are not affected.
 
 ## Not yet measured
 

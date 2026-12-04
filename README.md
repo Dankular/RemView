@@ -44,10 +44,10 @@ A hub lists enrolled machines; pick one and drive its keyboard and mouse while v
 
 ```powershell
 # on the hub machine (Linux or Windows)
-remview-hub serve --data DIR --public-ip IP          # HTTPS 8444, STUN/TURN UDP 3478, relay UDP 49152-49252
+remview-hub serve --data DIR --public-ip IP          # HTTPS 443 (default flag :8444), STUN/TURN UDP 3478, relay UDP 49152-49252
 remview-hub node code --data DIR --id pc-host --name "Office PC" --host --controllers pc-view
 # on each node
-remview node enroll --hub https://IP:8444 --pin <hub fingerprint> --code <CODE>
+remview node enroll --hub https://IP --pin <hub fingerprint> --code <CODE>
 remview node host --km --capture remview-capture.exe --monitor '\.\DISPLAY1'   # elevated, signed-in session
 remview node connect --km                                                         # pick a machine; Ctrl+Alt+Shift+F12 releases input
 ```
