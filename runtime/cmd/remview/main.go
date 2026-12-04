@@ -218,6 +218,27 @@ func createIdentity(path string) error {
 	return nil
 }
 
+// renewIdentity replaces an expired session identity file with a fresh one.
+func renewIdentity(path string) (*session.Identity, error) {
+	identity, err := session.NewIdentity()
+	if err != nil {
+		return nil, err
+	}
+	pem, err := identity.MarshalPEM()
+	if err != nil {
+		return nil, err
+	}
+	tmp := path + ".new"
+	if err := os.WriteFile(tmp, pem, 0600); err != nil {
+		return nil, err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return nil, err
+	}
+	return identity, nil
+}
+
 func connect(ctx context.Context, cfg config) error {
 	f, err := os.Open(cfg.identity)
 	if err != nil {
@@ -231,6 +252,12 @@ func connect(ctx context.Context, cfg config) error {
 	identity, err := session.ParseIdentityPEM(pem)
 	if err != nil {
 		return err
+	}
+	if !identity.ValidFor(time.Hour) {
+		// Session certificates last 24 h and the fingerprint is exchanged per session, so renew in place.
+		if identity, err = renewIdentity(cfg.identity); err != nil {
+			return err
+		}
 	}
 	pad, err := configureGamepad(cfg)
 	if err != nil {

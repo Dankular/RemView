@@ -77,6 +77,12 @@ func makeIdentity(der []byte, key *ecdsa.PrivateKey) (*Identity, error) {
 	}, nil
 }
 
+// ValidFor reports whether the certificate is valid now and for at least d more.
+func (i *Identity) ValidFor(d time.Duration) bool {
+	leaf := i.certificate.Leaf
+	return leaf != nil && !time.Now().Before(leaf.NotBefore) && time.Now().Add(d).Before(leaf.NotAfter)
+}
+
 func (i *Identity) Fingerprint() string {
 	return hex.EncodeToString(i.fingerprint[:])
 }

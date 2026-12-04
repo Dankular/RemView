@@ -51,6 +51,8 @@ Enrolled by pairing code, listed online, paired through the hub, 266 video frame
 - Host indicator and kill: when a controller attaches, the host beeps, prints `REMOTE CONTROL ACTIVE`, and registers Ctrl+Alt+Shift+F11, which releases all input and closes the session (verified: chord injected on the host ended a live session mid-hold).
 - Audit: the hub logs enrollments, denied requests and viewer connects ([node registry](node-registry.md#audit-log)).
 - Consent: `remview node host --consent` shows a topmost Yes/No dialog when a viewer attaches. Input is discarded (`kminput.Gate`) until Yes; No ends the session; a dialog left open when the session ends is dismissed as No. Verified live: Yes let the scripted input move the cursor (1200 to 1480), hold A and click; No produced no input and closed the session. Without `--consent`, approval is only the hub's controller list.
+- Hub on tcp 443 (2026-12-04): from the development PC with no tunnel, listing and a full pairing through `https://195.154.119.136` delivered 180 of 180 HEVC access units (direct transport). This also exposed a bug, fixed in the same commit: the persisted session identity certificate lasts 24 h, so a node file older than a day failed with "a valid local identity is required". `connect` now renews an identity with under an hour left.
+- Still unreachable from the development PC: UDP 3478 (no STUN reply), so relay sessions from this PC remain untested; they pass between nodes on sw01.
 - Not verified: games that reject virtual HID devices, UAC and the secure desktop, absolute pointer, hosts other than the development PC.
 
 ## Driver signing
